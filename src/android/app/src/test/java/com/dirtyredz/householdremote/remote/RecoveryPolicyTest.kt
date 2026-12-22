@@ -268,11 +268,15 @@ class RecoveryPolicyTest {
         advanceTimeBy(1_001)
         runCurrent()
 
+        assertEquals("an attempt alone is no reconnect", 3, h.session.messages.entries.value.size)
+        h.last.connectEvent()
+        runCurrent()
+
         val messages = h.session.messages.entries.value
-        assertEquals(4, messages.size)
+        assertEquals(5, messages.size)
         assertTrue(messages[1].contains("ms.remote.imeUpdate"))
         assertTrue(messages[2].contains("KEY_7"))
-        assertTrue(messages[3].contains("— reconnected —"))
+        assertTrue(messages[4].contains("— reconnected —"))
     }
 
     @Test fun failureStreakResetsOnlyAfterAStableConnection() = runTest {
@@ -657,6 +661,92 @@ class RecoveryPolicyTest {
         h.last.connectEvent()
         runCurrent()
         assertEquals(ConnectionState.Connected, h.state)
+        h.session.disconnect()
+    }
+
+    @Test fun standbyStopSurvivesWifiLossBeforeTheTvClosesTheSocket() = runTest {
+        val h = harness()
+        connected(h)
+        h.session.suppressRecovery()
+        assertTrue(h.session.send(SamsungProtocol.key("KEY_POWER")))
+        h.session.networkChanged(false) // Wi-Fi goes first, the TV's close never arrives
+        h.session.networkChanged(true)
+        advanceTimeBy(120_000)
+        runCurrent()
+        assertEquals(1, h.sockets.size)
+        assertEquals(ConnectionState.Offline, h.state)
+        assertEquals(ConnectionStatus.AFTER_STANDBY, h.statuses.last().message)
+    }
+
+    @Test fun foregroundAfterStandbyStillReconnects() = runTest {
+        val h = harness()
+        connected(h)
+        h.session.suppressRecovery()
+        h.last.drop()
+        runCurrent()
+        h.session.disconnect()
+        h.session.ensureConnected(living)
+        runCurrent()
+        assertEquals(2, h.sockets.size)
+        h.session.disconnect()
+    }
+
+    @Test fun terminalStopSurvivesBackgroundForegroundAndWifi() = runTest {
+        for (failure in listOf(
+            ConnectionFailure.TrustChanged,
+            ConnectionFailure.PairingRequired,
+            ConnectionFailure.Denied
+        )) {
+            val h = harness()
+            connected(h)
+            h.last.events.failed(failure)
+            runCurrent()
+            h.session.networkChanged(false)
+            h.session.networkChanged(true)
+            h.session.disconnect() // background
+            h.session.ensureConnected(living) // foreground
+            advanceTimeBy(120_000)
+            runCurrent()
+            assertEquals(failure.name, 1, h.sockets.size)
+            assertEquals(ConnectionState.Offline, h.state)
+            assertEquals(failure, h.statuses.last().failure)
+
+            // Explicit reconnect, wake and re-pair all go through connect and clear it.
+            connected(h)
+            h.session.disconnect()
+            h.session.ensureConnected(living)
+            runCurrent()
+            assertEquals(3, h.sockets.size)
+            h.session.disconnect()
+        }
+    }
+
+    @Test fun anotherTvIsNotHeldByATerminalStop() = runTest {
+        val h = harness()
+        connected(h)
+        h.last.events.failed(ConnectionFailure.TrustChanged)
+        runCurrent()
+        h.session.disconnect()
+        h.session.ensureConnected(bedroom)
+        runCurrent()
+        assertEquals(2, h.sockets.size)
+        h.session.disconnect()
+    }
+
+    @Test fun foregroundStartKeepsAPendingOrRunningProbe() = runTest {
+        val h = harness()
+        exhaustedRecovery(h)
+        val sockets = h.sockets.size
+        val reported = h.statuses.size
+        h.session.ensureConnected(living) // probe pending
+        runCurrent()
+        assertEquals(sockets, h.sockets.size)
+        untilNextAttempt(h)
+        h.session.ensureConnected(living) // probe running
+        runCurrent()
+        assertEquals(sockets + 1, h.sockets.size)
+        assertFalse(h.last.cancelled)
+        assertEquals(reported, h.statuses.size)
         h.session.disconnect()
     }
 }
