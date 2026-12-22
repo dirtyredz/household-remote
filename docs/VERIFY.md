@@ -30,6 +30,10 @@ Only when a device or emulator is already attached (`adb devices`), with the sam
 
 These mount pure composables (`ui/remote`) with fake state and recording callbacks; they never start `RemoteApp`, the ViewModel factory, `ReleaseUpdater`, or contact a TV. Without a device, compile them with `compileRemoteDebugAndroidTestKotlin` and report the connected run as not run.
 
+# Emulator end-to-end (separate from the fast gate)
+
+On a machine with an emulator SDK (ANU): `node tools/emulator-e2e/run.mjs --apk <remote debug apk> --sdk <sdk with emulator + android-36 x86_64 image> --work <scratch dir>`. It boots a headless emulator, adds only the fake TV (`10.0.2.2`, ports 8001/8002 on loopback), and checks connect/pair, graceful and abrupt drops, background/foreground, Wi-Fi off/on, sleep over 90 s then wake, and no key replay. `--cases sleep` runs only connect and sleep/wake; `--test-gradle "<command>"` also runs connected Compose tests against that emulator. It ends `OK` or `FAILED`; logs stay in `--work`.
+
 # Attended phone acceptance (owner, while watching the TV)
 
 - Grid typing (dk-811e7991): at Settings' default **400 ms**, open search fresh (highlight on a) in Prime Video, Netflix and YouTube separately, then tap Keyboard and type `hon`. Watch every arrow/OK and confirm exactly `hon` appears. Repeat with `honey i`, space and deletions, including the verified Up landing from space/backspace. Check uppercase, fast typing, digit-only Netflix PIN entry, and a slower Settings value. Close the phone keyboard mid-sequence: remaining grid presses must stop; reopen app search fresh before reopening Keyboard. Repeat cancellation with background, TV switch and disconnect/reconnect; no stale presses or automatic keyboard reopening. TV messages must show each grid key with its target. No automated check contacts a TV.
