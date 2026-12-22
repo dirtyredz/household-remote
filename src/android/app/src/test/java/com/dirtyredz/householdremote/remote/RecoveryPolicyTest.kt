@@ -550,4 +550,104 @@ class RecoveryPolicyTest {
         assertEquals(ConnectionState.Offline, h.state)
         assertEquals(2, h.sockets.size)
     }
+
+    /** Drops the session and lets the whole recovery window run out with the TV gone. */
+    private fun TestScope.exhaustedRecovery(h: Harness) {
+        connected(h)
+        h.last.drop()
+        runCurrent()
+        repeat(130) {
+            if (!h.last.cancelled) h.last.drop()
+            advanceTimeBy(500)
+            runCurrent()
+        }
+        assertEquals(ConnectionState.Unavailable, h.state)
+    }
+
+    private fun TestScope.untilNextAttempt(h: Harness) {
+        val before = h.sockets.size
+        repeat(120) {
+            if (h.sockets.size == before) {
+                advanceTimeBy(500)
+                runCurrent()
+            }
+        }
+        assertEquals("a probe opened", before + 1, h.sockets.size)
+    }
+
+    @Test fun unavailableKeepsProbingQuietlyUntilTheTvReturns() = runTest {
+        val h = harness()
+        exhaustedRecovery(h)
+        val sockets = h.sockets.size
+        val reported = h.statuses.size
+        // The TV stays asleep: each probe times out on its own.
+        advanceTimeBy(120_000)
+        runCurrent()
+        val probes = h.sockets.size - sockets
+        assertTrue("slow probes, got $probes", probes in 2..5)
+        assertTrue("one at a time", h.live <= 1)
+        assertEquals("the header stays Unavailable", reported, h.statuses.size)
+
+        // The TV is back: the next probe connects with no tap and replays nothing.
+        if (!h.last.cancelled) h.last.drop()
+        runCurrent()
+        untilNextAttempt(h)
+        val attempts = h.sockets.size
+        h.last.connectEvent()
+        runCurrent()
+        assertEquals(ConnectionState.Connected, h.state)
+        assertTrue(h.last.sent.isEmpty())
+        assertEquals("saved", h.last.url.queryParameter("token"))
+        assertEquals(0, h.store.removals)
+        advanceTimeBy(120_000)
+        runCurrent()
+        assertEquals(attempts, h.sockets.size)
+        h.session.disconnect()
+    }
+
+    @Test fun probingStopsOnBackgroundSelectionWifiLossAndTerminalFailure() = runTest {
+        val h = harness()
+        fun assertNoMoreAttempts(why: String) {
+            val count = h.sockets.size
+            advanceTimeBy(120_000)
+            runCurrent()
+            assertEquals(why, count, h.sockets.size)
+        }
+        exhaustedRecovery(h)
+        h.session.disconnect()
+        assertNoMoreAttempts("background")
+
+        exhaustedRecovery(h)
+        h.session.connect(bedroom)
+        runCurrent()
+        h.last.connectEvent()
+        runCurrent()
+        assertNoMoreAttempts("selection")
+
+        exhaustedRecovery(h)
+        h.session.networkChanged(false)
+        assertNoMoreAttempts("no Wi-Fi")
+        h.session.networkChanged(true)
+
+        exhaustedRecovery(h)
+        untilNextAttempt(h)
+        h.last.events.message("""{"event":"ms.channel.unauthorized"}""")
+        runCurrent()
+        assertEquals(ConnectionState.Offline, h.state)
+        assertNoMoreAttempts("denied")
+    }
+
+    @Test fun aTapDuringAProbeReplacesItWithOneFreshWindow() = runTest {
+        val h = harness()
+        exhaustedRecovery(h)
+        untilNextAttempt(h)
+        assertTrue(h.session.resumeRecovery())
+        runCurrent()
+        assertEquals(ConnectionState.Reconnecting, h.state)
+        assertEquals(1, h.live)
+        h.last.connectEvent()
+        runCurrent()
+        assertEquals(ConnectionState.Connected, h.state)
+        h.session.disconnect()
+    }
 }
