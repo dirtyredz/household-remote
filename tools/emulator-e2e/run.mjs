@@ -71,7 +71,17 @@ async function until(what, seconds, probe) {
   throw new Error(`timed out after ${seconds}s waiting for ${what}${last ? `: ${last.message}` : ''}`);
 }
 
+/** Every node on screen. A "System UI isn't responding" dialog is answered with Wait first. */
 function screen() {
+  const nodes = dump();
+  const wait = nodes.some((n) => /System UI isn.*responding/.test(n.text)) && nodes.find(match('Wait'));
+  if (!wait) return nodes;
+  log('System UI is not responding: tapping Wait');
+  shell(`input tap ${wait.x} ${wait.y}`);
+  return [];
+}
+
+function dump() {
   const xml = adb('exec-out', 'uiautomator', 'dump', '/dev/tty');
   return [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => {
     const attribute = (name) => node.match(new RegExp(` ${name}="([^"]*)"`))?.[1] ?? '';
@@ -111,22 +121,58 @@ async function reconnected(since, seconds) {
   await visible('Connected', 15);
 }
 
+const shows = (label) => (nodes) => nodes.some(match(label));
+
+/** Setup only: taps [label] until [done] holds, so a tap swallowed by the system is sent again. */
+async function step(label, done, seconds = 90) {
+  const end = Date.now() + seconds * 1000;
+  let taps = 0;
+  while (Date.now() < end) {
+    let node;
+    try {
+      const nodes = screen();
+      if (done(nodes)) return;
+      node = nodes.find(match(label));
+    } catch { /* the dump can fail while the screen is changing */ }
+    if (node) {
+      if (taps++) log(`retrying the tap on ${label}`);
+      shell(`input tap ${node.x} ${node.y}`);
+      await sleep(3000);
+    }
+    await sleep(1000);
+  }
+  throw new Error(`setup: tapping ${label} had no effect in ${seconds}s`);
+}
+
 async function addAndPair() {
-  await tap(/^Selected TV:/);
-  await tap('TV LAN IPv4 address');
-  shell('input text 10.0.2.2');
-  shell('input keyevent 4'); // close the soft keyboard
+  const address = 'TV LAN IPv4 address';
+  await step(/^Selected TV:/, shows(address));
+  await until('the typed address', 60, () => {
+    const nodes = screen();
+    if (shows('10.0.2.2')(nodes)) return true;
+    const field = nodes.find(match(address));
+    if (field) {
+      shell(`input tap ${field.x} ${field.y}`);
+      shell(`input keyevent 123 ${'67 '.repeat(20)}`); // clear a partial earlier attempt
+      shell('input text 10.0.2.2');
+    }
+    return false;
+  });
+  if (shell('dumpsys input_method').includes('mInputShown=true')) shell('input keyevent 4'); // close the soft keyboard
   await sleep(700);
-  await tap('Add TV');
-  shell('input keyevent 4'); // close the sheet
-  await sleep(1000);
-  await tap('More options');
-  await tap('Pair / re-pair');
-  await tap('Pair this TV');
+  await step('Add TV', shows(/Fake TV/));
+  await until('the sheet to close', 30, () => {
+    const nodes = screen();
+    if (shows('More options')(nodes) && !shows('Add TV')(nodes)) return true;
+    if (shows('Add TV')(nodes)) shell('input keyevent 4');
+    return false;
+  });
+  await step('More options', shows('Pair / re-pair'));
+  await step('Pair / re-pair', shows('Pair this TV'));
+  await step('Pair this TV', () => tv.connections.length > 0);
   await reconnected(0, 40);
   const before = tv.keys.length;
-  await tap('Up');
-  await until('the key', 10, () => tv.keys.length === before + 1);
+  await step('Up', () => tv.keys.length > before);
 }
 
 async function dropCase(mode) {
@@ -248,8 +294,10 @@ async function boot() {
   // Stop probing the serial as soon as our process is gone: a later answer is someone else's.
   await until('the emulator to boot', 600, () => !running() || shell('getprop sys.boot_completed').trim() === '1');
   if (!running()) throw new Error('the emulator exited during boot; see emulator.log');
-  await sleep(15_000);
+  await until('Wi-Fi to connect', 180, () => shell('cmd wifi status').includes('Wifi is connected to'));
+  await sleep(45_000); // first-boot transitions swallow taps
   shell('input keyevent 82');
+  await until('the screen to settle', 120, () => screen().length > 0);
 }
 
 let failed = false;
