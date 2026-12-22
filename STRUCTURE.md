@@ -30,7 +30,7 @@
 - `scripts/release/`: attended `.ps1` entry points for provisioning, signing/publication, and disposable smoke; the implementation engines live in `src/android/releases/`.
 - `scripts/owner/owner-run.ps1`: verbatim owner-run 1.0.0 template.
 - `tools/script-run/`: verbatim script-run template and tests from ~/.claude/templates/scripts.
-- `tools/emulator-e2e/`: `run.mjs` boots a headless emulator and runs the connection cases; `fake-tv.mjs` is its loopback-only TV.
+- `tools/emulator-e2e/`: `run.mjs` boots a headless emulator and runs the connection cases; `fake-tv.mjs` is its loopback-only TV; `guest.mjs` stops all adb traffic once that emulator is gone.
 - `.github/workflows/`: unsigned Android CI and draft release jobs.
 - `config/`: fictional inventory example only; no household data shipped.
 - `docs/`: living maps, verification and distribution notes; `plans/` records implementation plans, `research/` records supporting research notes, and `items/` contains Docket work items.

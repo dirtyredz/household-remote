@@ -10,6 +10,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { FakeTv } from './fake-tv.mjs';
+import { alive, guardAdb, verifyGuest } from './guest.mjs';
 
 const { values: args } = parseArgs({
   options: {
@@ -37,7 +38,10 @@ const ACTIVITY = `${APP}/com.dirtyredz.householdremote.ui.MainActivity`;
 const SERIAL = 'emulator-5580';
 const adbPath = path.join(args.sdk, 'platform-tools', 'adb.exe');
 const env = { ...process.env, ANDROID_HOME: args.sdk, ANDROID_SDK_ROOT: args.sdk, ANDROID_AVD_HOME: path.join(work, 'avd') };
-const adb = (...rest) => execFileSync(adbPath, ['-s', SERIAL, ...rest], { env, encoding: 'utf8', timeout: 120_000, maxBuffer: 1 << 24 });
+// Every guest command goes through here, and only while the emulator we spawned is alive.
+const adb = guardAdb(() => emulator, (...rest) =>
+  execFileSync(adbPath, ['-s', SERIAL, ...rest], { env, encoding: 'utf8', timeout: 120_000, maxBuffer: 1 << 24 }));
+const AVD = `e2e-${process.pid}-${Date.now()}`; // unique per run, read back to verify the guest
 const shell = (command) => adb('shell', command);
 
 function createAvd() {
@@ -47,7 +51,7 @@ function createAvd() {
     .find((candidate) => existsSync(candidate.dir));
   if (!image) throw new Error('no android-36 x86_64 system image in the SDK');
   mkdirSync(avd, { recursive: true });
-  writeFileSync(path.join(env.ANDROID_AVD_HOME, 'e2e.ini'), `path=${avd}\ntarget=android-36\n`);
+  writeFileSync(path.join(env.ANDROID_AVD_HOME, `${AVD}.ini`), `path=${avd}\ntarget=android-36\n`);
   writeFileSync(path.join(avd, 'config.ini'), [
     'abi.type=x86_64', 'hw.cpu.arch=x86_64', 'hw.cpu.ncore=2', 'hw.ramSize=3072',
     'hw.lcd.width=1080', 'hw.lcd.height=2400', 'hw.lcd.density=420', 'hw.keyboard=yes',
@@ -269,7 +273,8 @@ function portFree(port) {
 }
 
 let emulator; // set the moment it is spawned, so a failed boot is cleaned up too
-const running = () => emulator?.pid !== undefined && emulator.exitCode === null && emulator.signalCode === null;
+const running = () => alive(emulator);
+let verified = false;
 
 /** Kills the spawned process tree only; the adb server is shared and stays up. */
 function killEmulator() {
@@ -285,7 +290,7 @@ async function boot() {
     throw new Error(`${SERIAL} is already in use; refusing to run`);
   }
   const output = openSync(path.join(work, 'emulator.log'), 'a');
-  emulator = spawn(path.join(args.sdk, 'emulator', 'emulator.exe'), ['-avd', 'e2e', '-port', '5580',
+  emulator = spawn(path.join(args.sdk, 'emulator', 'emulator.exe'), ['-avd', AVD, '-port', '5580',
     '-no-window', '-no-audio', '-no-boot-anim', '-no-snapshot', '-wipe-data', '-gpu', 'swiftshader_indirect'],
   { env, stdio: ['ignore', output, output] });
   emulator.on('error', (error) => log(`emulator failed to start: ${error.message}`));
@@ -294,6 +299,8 @@ async function boot() {
   // Stop probing the serial as soon as our process is gone: a later answer is someone else's.
   await until('the emulator to boot', 600, () => !running() || shell('getprop sys.boot_completed').trim() === '1');
   if (!running()) throw new Error('the emulator exited during boot; see emulator.log');
+  verifyGuest(adb, AVD);
+  verified = true;
   await until('Wi-Fi to connect', 180, () => shell('cmd wifi status').includes('Wifi is connected to'));
   await sleep(45_000); // first-boot transitions swallow taps
   shell('input keyevent 82');
@@ -318,6 +325,7 @@ try {
   log(`keys received by the fake TV: ${tv.keys.join(' ') || 'none'}`);
   if (args['test-gradle']) {
     await check('connected Compose tests', () => {
+      if (!running()) throw new Error('our emulator has exited');
       const run = spawnSync(args['test-gradle'], { shell: true, env: { ...env, ANDROID_SERIAL: SERIAL }, encoding: 'utf8', maxBuffer: 1 << 26, timeout: 900_000 });
       writeFileSync(path.join(work, 'compose-tests.log'), `${run.stdout}\n${run.stderr}`);
       if (run.status !== 0) throw new Error(`exit ${run.status}; see compose-tests.log`);
@@ -327,9 +335,11 @@ try {
   failed = true;
   log(`setup failed: ${error.message}`);
 } finally {
-  // Once our process is gone the serial may belong to someone else: send it nothing.
   if (running()) {
-    try { adb('emu', 'kill'); } catch { killEmulator(); }
+    try {
+      if (verified) adb('emu', 'kill');
+      else killEmulator();
+    } catch { killEmulator(); }
     await until('the emulator to exit', 60, () => !running()).catch(killEmulator);
     log('emulator stopped');
   }
