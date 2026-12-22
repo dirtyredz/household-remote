@@ -226,6 +226,8 @@ class RemoteSession(
         window?.cancel()
         window = null
         probing = false
+        // Approval is over: a later drop is an ordinary one, not a failed pairing.
+        pairing = false
         ready = true
         stableTimer = scope.launch {
             delay(timing.stableMs)
