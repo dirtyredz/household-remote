@@ -59,7 +59,9 @@ class OkHttpTvTransport(private val pingIntervalMs: Long) : TvTransport {
                     events.failed(
                         when (trust.rejection) {
                             TrustRejection.Changed -> ConnectionFailure.TrustChanged
+
                             TrustRejection.FirstTrustRequired -> ConnectionFailure.PairingRequired
+
                             null -> if (response?.code in setOf(401, 403)) {
                                 ConnectionFailure.Denied
                             } else {
