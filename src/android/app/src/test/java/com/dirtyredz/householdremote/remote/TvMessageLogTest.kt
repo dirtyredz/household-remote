@@ -19,7 +19,7 @@ class TvMessageLogTest {
 
     @Test fun redactsNestedIdentityAndKeepsEventEnvelope() {
         val log = TvMessageLog { "now" }
-        log.beginAttempt("living", listOf("Living TV"))
+        log.selectTv("living", listOf("Living TV"))
         log.incoming(
             """{"event":"ms.remote.imeUpdate","data":{"token":12345,"ip":"192.168.1.9","name":"Living TV","serial":"ABC123456789","nested":[{"TOKEN":"secret"}],"unknown":"another device"}}"""
         )
@@ -42,7 +42,7 @@ class TvMessageLogTest {
 
     @Test fun outgoingBase64CannotBypassRedactionAndHistoryIsBounded() {
         val log = TvMessageLog { "now" }
-        log.beginAttempt("living", listOf("Living TV"))
+        log.selectTv("living", listOf("Living TV"))
         log.outgoing(SamsungProtocol.text("Living TV 192.168.1.9 AA:BB:CC:DD:EE:FF token=secret"))
         val text = log.entries.value.single()
         assertFalse(text.contains("secret"))
@@ -50,7 +50,7 @@ class TvMessageLogTest {
         assertFalse(text.contains("TGl2aW5n"))
         repeat(105) { log.incoming("""{"event":"event$it"}""") }
         assertEquals(100, log.entries.value.size)
-        log.beginAttempt("bedroom", emptyList())
+        log.selectTv("bedroom", emptyList())
         assertTrue(log.entries.value.isEmpty())
         log.outgoing(SamsungProtocol.key("KEY_HOME"))
         assertTrue(log.entries.value.isEmpty())
@@ -59,7 +59,9 @@ class TvMessageLogTest {
         log.outgoing(SamsungProtocol.text("ab"))
         assertTrue(log.entries.value.last().contains("YWI="))
         assertTrue(log.entries.value.last().contains("Decoded text: ab"))
-        log.beginAttempt("bedroom", emptyList())
+        log.usable()
+        assertEquals("the first usable session is no reconnect", 2, log.entries.value.size)
+        log.usable()
         assertEquals(3, log.entries.value.size)
         assertEquals("now — reconnected —", log.entries.value[2])
     }

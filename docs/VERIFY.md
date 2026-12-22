@@ -32,7 +32,7 @@ These mount pure composables (`ui/remote`) with fake state and recording callbac
 
 # Emulator end-to-end (separate from the fast gate)
 
-On a machine with an emulator SDK (ANU): `node tools/emulator-e2e/run.mjs --apk <remote debug apk> --sdk <sdk with emulator + android-36 x86_64 image> --work <scratch dir>`. It boots a headless emulator, adds only the fake TV (`10.0.2.2`, ports 8001/8002 on loopback), and checks connect/pair, graceful and abrupt drops, background/foreground, Wi-Fi off/on, sleep over 90 s then wake, and no key replay. `--cases sleep` runs only connect and sleep/wake; `--test-gradle "<command>"` also runs connected Compose tests against that emulator. It ends `OK` or `FAILED`; logs stay in `--work`.
+On a machine with an emulator SDK (ANU): `node tools/emulator-e2e/run.mjs --apk <remote debug apk> --sdk <sdk with emulator + android-36 x86_64 image> --work <scratch dir>`. It boots a headless emulator, adds only the fake TV (`10.0.2.2`, ports 8001/8002 on loopback), and checks connect/pair, graceful and abrupt drops, background/foreground, Wi-Fi off/on, sleep over 90 s then wake (`Connected` within 40 s), and no key replay. `--cases sleep` runs only connect (one key) and sleep/wake, and never touches the app during or after the outage, so it can measure any build. The run refuses to start if `emulator-5580` is in use and stops only the emulator it started; `--test-gradle "<command>"` also runs connected Compose tests against that emulator. It ends `OK` or `FAILED`; logs stay in `--work`.
 
 # Attended phone acceptance (owner, while watching the TV)
 

@@ -60,7 +60,11 @@ class OkHttpTvTransport(private val pingIntervalMs: Long) : TvTransport {
                         when (trust.rejection) {
                             TrustRejection.Changed -> ConnectionFailure.TrustChanged
                             TrustRejection.FirstTrustRequired -> ConnectionFailure.PairingRequired
-                            null -> ConnectionFailure.Transport
+                            null -> if (response?.code in setOf(401, 403)) {
+                                ConnectionFailure.Denied
+                            } else {
+                                ConnectionFailure.Transport
+                            }
                         }
                     )
                 override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
