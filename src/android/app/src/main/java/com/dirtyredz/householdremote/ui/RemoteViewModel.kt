@@ -311,14 +311,20 @@ class RemoteViewModel(
         }
     }
 
-    fun discover() = action {
+    /** Work that reaches the TVs over the LAN; off Wi-Fi it names that cause instead. */
+    private fun lanAction(block: suspend () -> Unit) = action {
+        check(state.value.onWifi) { ConnectionStatus.NO_WIFI }
+        block()
+    }
+
+    fun discover() = lanAction {
         updateState { it.copy(message = "Discovering TVs…") }
         val found = discovery.discover()
         updateHousehold { repository.merge(it, found) }
         updateState { it.copy(message = "Found ${found.size} TV(s)") }
     }
 
-    fun add(ip: String) = action {
+    fun add(ip: String) = lanAction {
         val tv = probe.probe(ip.trim())
         disconnectForSelection()
         updateHousehold { current ->

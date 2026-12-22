@@ -18,6 +18,8 @@ data class SessionTiming(
     val backoffMs: List<Long> = listOf(1_000, 2_000, 4_000, 8_000, 15_000),
     /** One outage gets this long to recover before the remote reports Unavailable. */
     val recoveryWindowMs: Long = 60_000,
+    /** After the window, the pause before each quiet single attempt while Unavailable. */
+    val probeIntervalMs: Long = 30_000,
     /** A connection this old resets the failure streak, so a flapping link keeps backing off. */
     val stableMs: Long = 30_000
 ) {
