@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { statSync } from 'node:fs';
+import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { SOURCE_REPO, flavors, sha256 } from './contract.mjs';
 import { apkIdentity, apkSigner, signApk, signBundle } from './android-tools.mjs';
 
@@ -8,6 +8,15 @@ export function verifySource({ workflow, commit, localCommit, localDirty, source
   if (workflow.head_sha !== commit) throw new Error('CI head does not match tag');
   if (localCommit !== commit || localDirty) throw new Error('Check out the release commit in a clean worktree before signing');
   if (!sourceRelease.isDraft || sourceRelease.tagName !== tag) throw new Error('Unsigned release must still be a draft');
+}
+
+// Replaces the draft's notes, so each version's statement must be checked in; a missing file stops publication.
+export function writeReleaseNotes({ root, tag, commit, path }) {
+  const statement = join(root, 'docs/releases', `${tag}.md`);
+  let text;
+  try { text = readFileSync(statement, 'utf8').trim(); } catch { throw new Error(`Missing release notes file docs/releases/${tag}.md`); }
+  writeFileSync(path, `Household Remote ${tag}\n\nSource commit: ${commit}\n\nManual update; select the flavor already installed. Owner edition has no parent-control features in v1.\n\n${text}\n`);
+  return path;
 }
 
 export function signFlavors({ tools, ci, signed, key, pin, versionCode, versionName }) {

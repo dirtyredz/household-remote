@@ -4,7 +4,7 @@ import { runScript } from '../../../tools/script-run/script-run.mjs';
 import { SOURCE_REPO, flavors, sha256, validateProvenance, verifyBytes } from './contract.mjs';
 import { androidTools, run } from './android-tools.mjs';
 import { publishDraft } from './draft.mjs';
-import { assertForwardVersion, buildManifest, signFlavors, verifySource } from './publication.mjs';
+import { assertForwardVersion, buildManifest, signFlavors, verifySource, writeReleaseNotes } from './publication.mjs';
 
 await runScript({ name: 'publish-release', from: import.meta.url, kind: 'owner' }, async log => {
   const [tag, runId] = log.args;
@@ -24,6 +24,7 @@ await runScript({ name: 'publish-release', from: import.meta.url, kind: 'owner' 
   verifySource({ workflow, commit, localCommit, localDirty, sourceRelease, tag });
   mkdirSync(join(log.root, '.tmp'), { recursive: true });
   const work = mkdtempSync(join(log.root, '.tmp/release-'));
+  const notes = writeReleaseNotes({ root: log.root, tag, commit, path: join(work, 'notes.md') });
   const ci = join(work, 'ci'); const draft = join(work, 'draft'); const signed = join(work, 'signed'); const checked = join(work, 'downloaded');
   for (const dir of [ci, draft, signed, checked]) mkdirSync(dir);
   gh(['run', 'download', runId, '-R', SOURCE_REPO, '-n', `unsigned-${tag}`, '-D', ci]);
@@ -37,8 +38,6 @@ await runScript({ name: 'publish-release', from: import.meta.url, kind: 'owner' 
   const names = [...flavors.flatMap(f => [`household-${f}.apk`, `household-${f}.aab`]), 'update.json'];
   writeFileSync(join(signed, 'SHA256SUMS'), names.map(name => `${sha256(join(signed, name))}  ${name}`).join('\n') + '\n');
   names.push('SHA256SUMS');
-  const notes = join(work, 'notes.md');
-  writeFileSync(notes, `Household Remote ${tag}\n\nSource commit: ${commit}\n\nManual update; select the flavor already installed. Owner edition has no parent-control features in v1.\n`);
   const repo = JSON.parse(gh(['repo', 'view', SOURCE_REPO, '--json', 'visibility']));
   if (repo.visibility !== 'PUBLIC') throw new Error('The releases repository must be public');
   const published = JSON.parse(gh(['release', 'list', '-R', SOURCE_REPO, '--json', 'tagName,isDraft,isPrerelease', '--limit', '100'])).filter(release => !release.isDraft && !release.isPrerelease);
