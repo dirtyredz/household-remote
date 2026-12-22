@@ -4,6 +4,7 @@
 // Only 10.0.2.2 (this host) is ever added as a TV; Discover runs only with Wi-Fi off.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, openSync, writeFileSync } from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -184,51 +185,77 @@ async function wifiCase() {
   }
 }
 
-async function sleepCase() {
+// Passive: nothing touches the app during or after the outage, so any build can be measured.
+async function sleepCase({ passive }) {
   const keys = tv.keys.length;
   await tv.sleep();
   const asleepAt = Date.now();
-  await visible('Reconnecting…', 30);
-  await tap('Up'); // one held key: it expires long before the TV returns
-  await visible('Unavailable', 90);
+  if (!passive) {
+    await visible('Reconnecting…', 30);
+    await tap('Up'); // one held key: it expires long before the TV returns
+    await visible('Unavailable', 90);
+  }
   await sleep(Math.max(0, asleepAt + 100_000 - Date.now()));
   const since = tv.connections.length;
   const wokeAt = Date.now();
   await tv.wake();
   const asleep = ((wokeAt - asleepAt) / 1000).toFixed(0);
   try {
-    await until('an automatic reconnect', 90, () => tv.connections.length > since);
+    await until('the app to show Connected', 60, () => tv.connections.length > since && screen().some(match('Connected')));
   } catch {
     const header = screen().some(match('Unavailable')) ? 'Unavailable' : 'not Unavailable';
-    throw new Error(`asleep ${asleep}s; no reconnect within 90s of waking, header ${header}`);
+    throw new Error(`asleep ${asleep}s; not Connected within 60s of waking, header ${header}`);
   }
-  const took = (tv.connections.at(-1) - wokeAt) / 1000;
-  await visible('Connected', 15);
+  const took = (Date.now() - wokeAt) / 1000;
   await sleep(3000);
-  if (tv.keys.length !== keys) throw new Error('the key pressed while asleep was replayed');
-  if (took > 40) throw new Error(`reconnected after ${took.toFixed(1)}s, over 40s`);
-  return `(asleep ${asleep}s; reconnected ${took.toFixed(1)}s after waking, no tap, no replay)`;
+  if (tv.keys.length !== keys) throw new Error('a key was sent or replayed');
+  if (took > 40) throw new Error(`Connected after ${took.toFixed(1)}s, over 40s`);
+  return `(asleep ${asleep}s; Connected ${took.toFixed(1)}s after waking, no tap, no replay)`;
+}
+
+function portFree(port) {
+  return new Promise((resolve) => {
+    const server = net.createServer()
+      .once('error', () => resolve(false))
+      .once('listening', () => server.close(() => resolve(true)))
+      .listen(port, '127.0.0.1');
+  });
+}
+
+let emulator; // set the moment it is spawned, so a failed boot is cleaned up too
+const running = () => emulator?.pid !== undefined && emulator.exitCode === null && emulator.signalCode === null;
+
+/** Kills the spawned process tree only; the adb server is shared and stays up. */
+function killEmulator() {
+  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(emulator.pid), '/t', '/f'], { stdio: 'ignore' });
+  else emulator.kill('SIGKILL');
 }
 
 async function boot() {
   createAvd();
   execFileSync(adbPath, ['start-server'], { env, stdio: 'ignore' });
+  const devices = execFileSync(adbPath, ['devices'], { env, encoding: 'utf8' });
+  if (devices.includes(SERIAL) || !(await portFree(5580)) || !(await portFree(5581))) {
+    throw new Error(`${SERIAL} is already in use; refusing to run`);
+  }
   const output = openSync(path.join(work, 'emulator.log'), 'a');
-  const emulator = spawn(path.join(args.sdk, 'emulator', 'emulator.exe'), ['-avd', 'e2e', '-port', '5580',
+  emulator = spawn(path.join(args.sdk, 'emulator', 'emulator.exe'), ['-avd', 'e2e', '-port', '5580',
     '-no-window', '-no-audio', '-no-boot-anim', '-no-snapshot', '-wipe-data', '-gpu', 'swiftshader_indirect'],
   { env, stdio: ['ignore', output, output] });
+  emulator.on('error', (error) => log(`emulator failed to start: ${error.message}`));
+  if (emulator.pid === undefined) throw new Error('the emulator did not start');
   os.setPriority(emulator.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
-  await until('the emulator to boot', 600, () => shell('getprop sys.boot_completed').trim() === '1');
+  // Stop probing the serial as soon as our process is gone: a later answer is someone else's.
+  await until('the emulator to boot', 600, () => !running() || shell('getprop sys.boot_completed').trim() === '1');
+  if (!running()) throw new Error('the emulator exited during boot; see emulator.log');
   await sleep(15_000);
   shell('input keyevent 82');
-  return emulator;
 }
 
-let emulator;
 let failed = false;
 try {
   await tv.wake();
-  emulator = await boot();
+  await boot();
   log('emulator booted');
   adb('install', '-r', path.resolve(args.apk));
   shell(`am start -n ${ACTIVITY}`);
@@ -239,9 +266,7 @@ try {
     await check('background/foreground', backgroundCase);
     await check('Wi-Fi off/on', wifiCase);
   }
-  // Alone, first reopen the app so the sleep hits a saved pairing, not the pairing attempt itself.
-  if (args.cases === 'sleep') await check('reopen with the saved pairing', backgroundCase);
-  await check('TV asleep over 90s then wakes', sleepCase);
+  await check('TV asleep over 90s then wakes', () => sleepCase({ passive: args.cases === 'sleep' }));
   log(`keys received by the fake TV: ${tv.keys.join(' ') || 'none'}`);
   if (args['test-gradle']) {
     await check('connected Compose tests', () => {
@@ -254,11 +279,10 @@ try {
   failed = true;
   log(`setup failed: ${error.message}`);
 } finally {
-  if (emulator) {
-    try { adb('emu', 'kill'); } catch { emulator.kill(); }
-    await until('the emulator to exit', 60, () => emulator.exitCode !== null || emulator.signalCode !== null)
-      .catch(() => emulator.kill());
-    try { execFileSync(adbPath, ['kill-server'], { env, stdio: 'ignore' }); } catch { /* already gone */ }
+  // Once our process is gone the serial may belong to someone else: send it nothing.
+  if (running()) {
+    try { adb('emu', 'kill'); } catch { killEmulator(); }
+    await until('the emulator to exit', 60, () => !running()).catch(killEmulator);
     log('emulator stopped');
   }
   await tv.sleep();

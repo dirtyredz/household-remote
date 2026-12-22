@@ -18,6 +18,8 @@ import kotlinx.coroutines.launch
  * Unavailable and one quiet attempt is made every [SessionTiming.probeIntervalMs], so a TV
  * that wakes later is picked up without a tap. Trust, pairing and protocol
  * failures never retry. Input is cancelled on every teardown and never replayed here.
+ * A trust, pairing or denial stop is also remembered per TV across [disconnect], so a later
+ * foreground start reports it again instead of retrying; only [connect] clears it.
  * While the phone has no Wi-Fi ([networkChanged] false) nothing is attempted: the target is
  * parked as Unavailable, and one fresh recovery window starts when Wi-Fi returns.
  * All methods and callbacks run on [scope]'s (serialized) dispatcher.
@@ -34,6 +36,9 @@ class RemoteSession(
     private data class Target(val tv: Tv, val port: Int)
 
     private var target: Target? = null
+
+    /** The TV (by MAC) that needs the user, and why; outlives background and Wi-Fi changes. */
+    private var halted: Pair<String, ConnectionFailure>? = null
     private var owner = 0
     private var attempt = 0
     private var socket: TransportSocket? = null
@@ -57,6 +62,7 @@ class RemoteSession(
     /** Explicit (re)connect: replaces any session, attempt or recovery for a fresh one. */
     fun connect(tv: Tv, pairing: Boolean = false, port: Int = DEFAULT_PORT) {
         stopAll()
+        halted = null
         target = Target(tv, port)
         messages.selectTv(tv.mac, listOf(tv.name, tv.mac, tv.ip))
         recover = true
@@ -67,12 +73,15 @@ class RemoteSession(
     }
 
     /**
-     * Foreground start. Idempotent while the same TV is connected or being connected, so a
-     * repeated start never restarts input.
+     * Foreground start. Idempotent while the same TV is connected, being connected, parked or
+     * probed, so a repeated start never restarts input. A TV stopped for trust, pairing or
+     * denial only reports that again.
      */
     fun ensureConnected(tv: Tv, port: Int = DEFAULT_PORT) {
-        if (target == Target(tv, port) && (state in active || parked)) return
-        connect(tv, port = port)
+        if (target == Target(tv, port) && state != ConnectionState.Offline) return
+        val stop = halted?.takeIf { it.first == tv.mac } ?: return connect(tv, port = port)
+        target = Target(tv, port)
+        emit(ConnectionState.Offline, stop.second.message, stop.second)
     }
 
     /**
@@ -93,7 +102,7 @@ class RemoteSession(
      * The phone's Wi-Fi came or went. Losing it tears down any attempt or recovery for the
      * target and parks it; regaining it starts one fresh recovery window for a parked target.
      * Terminal Offline states (pairing problems, the drop after standby) and a running
-     * pairing approval are left alone.
+     * pairing approval are left alone. Losing Wi-Fi after standby was sent is that drop.
      */
     fun networkChanged(available: Boolean) {
         if (available == network) return
@@ -101,7 +110,13 @@ class RemoteSession(
         if (!available) {
             val parkable = state != ConnectionState.Offline &&
                 state != ConnectionState.AwaitingApproval
-            if (target != null && parkable) park()
+            if (target == null || !parkable) return
+            if (recover) {
+                park()
+            } else {
+                stopAll()
+                terminal(null, ConnectionStatus.AFTER_STANDBY)
+            }
         } else if (parked) {
             parked = false
             failures = 0
@@ -140,7 +155,6 @@ class RemoteSession(
     private fun open(pairingAttempt: Boolean) {
         val tv = target?.tv ?: return
         val port = target?.port ?: return
-        messages.beginAttempt(tv.mac, listOf(tv.name, tv.mac, tv.ip))
         val id = ++attempt
         pairing = pairingAttempt
         // Credentials are re-read on every attempt, so a refreshed token is always used.
@@ -229,6 +243,7 @@ class RemoteSession(
         // Approval is over: a later drop is an ordinary one, not a failed pairing.
         pairing = false
         ready = true
+        messages.usable()
         stableTimer = scope.launch {
             delay(timing.stableMs)
             failures = 0
@@ -312,6 +327,7 @@ class RemoteSession(
         message: String = failure?.message.orEmpty()
     ) {
         stopRecovery()
+        if (failure in needsUser) halted = target?.let { it.tv.mac to failure!! }
         emit(ConnectionState.Offline, message, failure)
     }
 
@@ -357,11 +373,10 @@ class RemoteSession(
 
     companion object {
         const val DEFAULT_PORT = 8002
-        private val active = setOf(
-            ConnectionState.Connected,
-            ConnectionState.Connecting,
-            ConnectionState.AwaitingApproval,
-            ConnectionState.Reconnecting
+        private val needsUser = setOf(
+            ConnectionFailure.TrustChanged,
+            ConnectionFailure.PairingRequired,
+            ConnectionFailure.Denied
         )
     }
 }

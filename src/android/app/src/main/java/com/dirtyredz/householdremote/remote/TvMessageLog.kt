@@ -17,6 +17,7 @@ class TvMessageLog(private val now: () -> String = { Instant.now().toString() })
     val entries = mutable.asStateFlow()
     private var identities = emptyList<String>()
     private var tvIdentity: String? = null
+    private var wasUsable = false
     private val pretty = Json { prettyPrint = true }
 
     fun selectTv(tvIdentity: String, identities: List<String>) {
@@ -24,14 +25,16 @@ class TvMessageLog(private val now: () -> String = { Instant.now().toString() })
         if (this.tvIdentity != tvIdentity) {
             this.tvIdentity = tvIdentity
             mutable.value = emptyList()
+            wasUsable = false
         }
     }
 
-    fun beginAttempt(tvIdentity: String, identities: List<String>) {
-        selectTv(tvIdentity, identities)
-        if (mutable.value.isNotEmpty()) {
+    /** A session became usable; every one after this TV's first is marked as a reconnect. */
+    fun usable() {
+        if (wasUsable) {
             mutable.value = (mutable.value + "${now()} — reconnected —").takeLast(100)
         }
+        wasUsable = true
     }
 
     fun incoming(raw: String) = record("IN", raw)
