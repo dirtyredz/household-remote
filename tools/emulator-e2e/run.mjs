@@ -239,6 +239,8 @@ try {
     await check('background/foreground', backgroundCase);
     await check('Wi-Fi off/on', wifiCase);
   }
+  // Alone, first reopen the app so the sleep hits a saved pairing, not the pairing attempt itself.
+  if (args.cases === 'sleep') await check('reopen with the saved pairing', backgroundCase);
   await check('TV asleep over 90s then wakes', sleepCase);
   log(`keys received by the fake TV: ${tv.keys.join(' ') || 'none'}`);
   if (args['test-gradle']) {
