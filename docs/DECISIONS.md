@@ -65,6 +65,8 @@ Input: keys already accepted by the socket, app launches and KEY_POWER are never
 
 Rejected: OkHttp `retryOnConnectionFailure` (an HTTP retry, not WebSocket recovery), a second session manager or foreground service, background keep-alive, automatic WOL, replaying queued input.
 
+Amendment (2026-12-22, dk-4bbfb674): a TV that woke after the window was never picked up without a tap. After the window the header still reads "Unavailable", and while foregrounded on Wi-Fi the session makes one attempt at a time with a 30 s pause, emitting no status unless it connects or fails terminally. Selection change, background, Wi-Fi loss and terminal failures stop it; a drop after standby never starts it; no input is held or replayed. Discover and Add by IP off Wi-Fi report "Phone not on Wi-Fi" without touching the network.
+
 ## ADR: Inferred power toggle and typed connection status (2026-10-28)
 
 Status: accepted (owner approved the plan's assumptions 2026-10-28).

@@ -14,7 +14,9 @@ import kotlinx.coroutines.launch
  * An explicit [connect] or [disconnect] starts a new owner generation; each socket attempt
  * has its own id. Every callback, timer and retry checks the identity it was created for, so
  * stale work after a replacement is inert. A transient drop retries with [SessionTiming]
- * backoff, one attempt at a time, inside a bounded window; trust, pairing and protocol
+ * backoff, one attempt at a time, inside a bounded window. After the window the target stays
+ * Unavailable and one quiet attempt is made every [SessionTiming.probeIntervalMs], so a TV
+ * that wakes later is picked up without a tap. Trust, pairing and protocol
  * failures never retry. Input is cancelled on every teardown and never replayed here.
  * While the phone has no Wi-Fi ([networkChanged] false) nothing is attempted: the target is
  * parked as Unavailable, and one fresh recovery window starts when Wi-Fi returns.
@@ -44,6 +46,7 @@ class RemoteSession(
     private var token = ""
     private var network = true
     private var parked = false
+    private var probing = false
     private var attemptTimer: Job? = null
     private var stableTimer: Job? = null
     private var retry: Job? = null
@@ -79,6 +82,9 @@ class RemoteSession(
     fun resumeRecovery(): Boolean {
         if (state != ConnectionState.Unavailable || target == null || !network) return false
         failures = 0
+        // Replaces the pending or running probe.
+        stopRecovery()
+        teardownAttempt()
         beginRecovery(firstWaitMs = 0)
         return true
     }
@@ -152,9 +158,9 @@ class RemoteSession(
                 "Approve TV Tuneup on TV within 90 seconds"
             )
 
-            window == null -> emit(ConnectionState.Connecting, "Connecting")
+            window == null && !probing -> emit(ConnectionState.Connecting, "Connecting")
 
-            else -> Unit // still Reconnecting; the attempt number was reported when scheduled
+            else -> Unit // a probe stays Unavailable; a retry was reported when scheduled
         }
         val expired = if (pairingAttempt) {
             ConnectionFailure.ApprovalTimeout
@@ -219,6 +225,7 @@ class RemoteSession(
         attemptTimer = null
         window?.cancel()
         window = null
+        probing = false
         ready = true
         stableTimer = scope.launch {
             delay(timing.stableMs)
@@ -234,12 +241,14 @@ class RemoteSession(
     private fun dropped(id: Int, failure: ConnectionFailure) {
         if (id != attempt) return
         val wasPairing = pairing
+        val wasProbe = probing
         teardownAttempt()
         when {
             failure != ConnectionFailure.Transport -> terminal(failure)
             wasPairing -> terminal(null, ConnectionStatus.PAIRING_FAILED)
             !recover -> terminal(null, ConnectionStatus.AFTER_STANDBY)
             !network -> park()
+            wasProbe -> scheduleProbe()
             else -> beginRecovery(timing.backoff(failures))
         }
     }
@@ -264,6 +273,19 @@ class RemoteSession(
         }
     }
 
+    /** One silent attempt later; only an outcome other than a transport failure is reported. */
+    private fun scheduleProbe() {
+        val epoch = owner
+        retry = scope.launch {
+            delay(timing.probeIntervalMs)
+            if (epoch == owner) {
+                retry = null
+                probing = true
+                open(false)
+            }
+        }
+    }
+
     /** Holds the target with no attempt, timer or window until Wi-Fi returns. */
     private fun park() {
         owner++
@@ -279,6 +301,7 @@ class RemoteSession(
         retry = null
         teardownAttempt()
         emit(ConnectionState.Unavailable, ConnectionStatus.UNAVAILABLE)
+        scheduleProbe()
     }
 
     /** Ends recovery; callers have already torn the attempt down (or never opened one). */
@@ -315,6 +338,7 @@ class RemoteSession(
     }
 
     private fun teardownAttempt() {
+        probing = false
         pendingImeStart = false
         imeChanged(false)
         attempt++

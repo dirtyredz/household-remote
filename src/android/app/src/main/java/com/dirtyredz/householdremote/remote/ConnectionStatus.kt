@@ -5,8 +5,8 @@ package com.dirtyredz.householdremote.remote
  * coordinator read [state]; [message] carries the human detail for the current transition.
  *
  * [Reconnecting] is automatic foreground recovery after a transient drop, using the saved
- * token and pinned certificate. [Unavailable] means that bounded recovery ran out; a fresh
- * ordinary tap, Reconnect or Wake starts a new window. [Offline] is terminal until the user
+ * token and pinned certificate. [Unavailable] means that bounded recovery ran out; quiet slow
+ * probes continue, and a fresh ordinary tap, Reconnect or Wake starts a new window. [Offline] is terminal until the user
  * acts, and carries a typed [ConnectionStatus.failure] when a trust or pairing problem ended it.
  */
 enum class ConnectionState {

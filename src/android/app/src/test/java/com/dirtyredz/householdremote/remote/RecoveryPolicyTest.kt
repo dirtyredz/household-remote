@@ -208,11 +208,8 @@ class RecoveryPolicyTest {
         assertEquals(ConnectionState.Unavailable, h.state)
         assertEquals(ConnectionStatus.UNAVAILABLE, h.statuses.last().message)
         assertEquals(0, h.live)
-        val opened = h.sockets.size
-        advanceTimeBy(300_000)
-        runCurrent()
-        assertEquals("no attempts after the window", opened, h.sockets.size)
         assertEquals(0, h.store.removals)
+        h.session.disconnect()
     }
 
     @Test fun unansweredAttemptIsAbandonedAfterTheAttemptDeadline() = runTest {
