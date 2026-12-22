@@ -212,6 +212,18 @@ class RecoveryPolicyTest {
         h.session.disconnect()
     }
 
+    @Test fun aDropAfterASuccessfulPairingRecoversLikeAnyOther() = runTest {
+        val h = harness()
+        h.session.connect(living, pairing = true)
+        runCurrent()
+        h.last.connectEvent()
+        runCurrent()
+        h.last.drop()
+        runCurrent()
+        assertEquals(ConnectionState.Reconnecting, h.state)
+        h.session.disconnect()
+    }
+
     @Test fun unansweredAttemptIsAbandonedAfterTheAttemptDeadline() = runTest {
         val h = harness()
         connected(h)
