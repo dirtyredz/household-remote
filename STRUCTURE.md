@@ -33,6 +33,6 @@
 - `tools/emulator-e2e/`: `run.mjs` boots a headless emulator and runs the connection cases; `fake-tv.mjs` is its loopback-only TV; `guest.mjs` stops all adb traffic once that emulator is gone.
 - `.github/workflows/`: unsigned Android CI and draft release jobs.
 - `config/`: fictional inventory example only; no household data shipped.
-- `docs/`: living maps, verification and distribution notes; `plans/` records implementation plans, `research/` records supporting research notes, and `items/` contains Docket work items.
+- `docs/`: living maps, verification and distribution notes; `plans/` records implementation plans, `research/` records supporting research notes, `releases/` holds the per-version release statements publication requires, and `items/` contains Docket work items.
 
 Place code with its owning responsibility; keep files below approximately 800 lines.

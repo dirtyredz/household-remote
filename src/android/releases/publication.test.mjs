@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { SOURCE_REPO, flavors } from './contract.mjs';
-import { assertForwardVersion, buildManifest, verifySource } from './publication.mjs';
+import { publishDraft } from './draft.mjs';
+import { assertForwardVersion, buildManifest, verifySource, writeReleaseNotes } from './publication.mjs';
 
 const commit = 'a'.repeat(40);
 const workflow = {
@@ -43,4 +47,25 @@ test('forward version check rejects equal or older version codes', () => {
   assert.doesNotThrow(() => assertForwardVersion(12, { artifacts: [{ versionCode: 11 }, { versionCode: 11 }] }));
   assert.throws(() => assertForwardVersion(12, { artifacts: [{ versionCode: 12 }, { versionCode: 11 }] }), /non-forward/);
   assert.throws(() => assertForwardVersion(12, { artifacts: [{ versionCode: 13 }, { versionCode: 11 }] }), /non-forward/);
+});
+
+test('the per-version statement is in the notes set before publication, and is required', () => {
+  const root = fileURLToPath(new URL('../../../', import.meta.url));
+  mkdirSync(join(root, '.tmp'), { recursive: true });
+  const work = mkdtempSync(join(root, '.tmp/notes-'));
+  try {
+    const path = join(work, 'notes.md');
+    const notes = writeReleaseNotes({ root, tag: 'v0.2.11', commit, path });
+    const calls = [];
+    let sent = '';
+    const gh = args => {
+      calls.push(args);
+      if (args.includes('--notes-file')) sent = readFileSync(args[args.indexOf('--notes-file') + 1], 'utf8');
+    };
+    publishDraft({ gh, repo: SOURCE_REPO, tag: 'v0.2.11', release: { isDraft: true, tagName: 'v0.2.11', assets: [] },
+      unsignedNames: [], names: [], signedPath: name => name, checkedPath: 'checked', notes, verify: () => {} });
+    assert.match(sent, /Real-phone TV discovery has not been verified in this release\./);
+    assert.ok(calls.findIndex(args => args.includes('--notes-file')) < calls.findIndex(args => args.includes('--draft=false')));
+    assert.throws(() => writeReleaseNotes({ root, tag: 'v0.0.0', commit, path }), /Missing release notes file/);
+  } finally { rmSync(work, { recursive: true, force: true }); }
 });
