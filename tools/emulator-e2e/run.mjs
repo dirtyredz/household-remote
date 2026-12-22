@@ -1,0 +1,267 @@
+// End-to-end connection checks: a headless Android emulator driving the app against fake-tv.mjs.
+// Usage: node tools/emulator-e2e/run.mjs --apk <remote debug apk> --sdk <sdk with emulator and image>
+//        --work <scratch dir> [--cases all|sleep] [--openssl <path>] [--test-gradle "<command>"]
+// Only 10.0.2.2 (this host) is ever added as a TV; Discover runs only with Wi-Fi off.
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, openSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { parseArgs } from 'node:util';
+import { FakeTv } from './fake-tv.mjs';
+
+const { values: args } = parseArgs({
+  options: {
+    apk: { type: 'string' },
+    sdk: { type: 'string' },
+    work: { type: 'string' },
+    cases: { type: 'string', default: 'all' },
+    openssl: { type: 'string', default: 'C:\\Program Files\\Git\\usr\\bin\\openssl.exe' },
+    'test-gradle': { type: 'string' },
+  },
+});
+if (!args.apk || !args.sdk || !args.work) throw new Error('--apk, --sdk and --work are required');
+
+const work = path.resolve(args.work);
+mkdirSync(work, { recursive: true });
+const logFile = path.join(work, `run-${Date.now()}.log`);
+const log = (line) => {
+  const text = `${new Date().toISOString()} ${line}`;
+  console.log(text);
+  appendFileSync(logFile, `${text}\n`);
+};
+
+const APP = 'com.dirtyredz.householdremote.remote.debug';
+const ACTIVITY = `${APP}/com.dirtyredz.householdremote.ui.MainActivity`;
+const SERIAL = 'emulator-5580';
+const adbPath = path.join(args.sdk, 'platform-tools', 'adb.exe');
+const env = { ...process.env, ANDROID_HOME: args.sdk, ANDROID_SDK_ROOT: args.sdk, ANDROID_AVD_HOME: path.join(work, 'avd') };
+const adb = (...rest) => execFileSync(adbPath, ['-s', SERIAL, ...rest], { env, encoding: 'utf8', timeout: 120_000, maxBuffer: 1 << 24 });
+const shell = (command) => adb('shell', command);
+
+function createAvd() {
+  const avd = path.join(env.ANDROID_AVD_HOME, 'e2e.avd');
+  const image = ['default', 'google_apis']
+    .map((tag) => ({ tag, dir: path.join(args.sdk, 'system-images', 'android-36', tag, 'x86_64') }))
+    .find((candidate) => existsSync(candidate.dir));
+  if (!image) throw new Error('no android-36 x86_64 system image in the SDK');
+  mkdirSync(avd, { recursive: true });
+  writeFileSync(path.join(env.ANDROID_AVD_HOME, 'e2e.ini'), `path=${avd}\ntarget=android-36\n`);
+  writeFileSync(path.join(avd, 'config.ini'), [
+    'abi.type=x86_64', 'hw.cpu.arch=x86_64', 'hw.cpu.ncore=2', 'hw.ramSize=3072',
+    'hw.lcd.width=1080', 'hw.lcd.height=2400', 'hw.lcd.density=420', 'hw.keyboard=yes',
+    'disk.dataPartition.size=4G', `tag.id=${image.tag}`,
+    `image.sysdir.1=system-images/android-36/${image.tag}/x86_64/`, '',
+  ].join('\n'));
+}
+
+async function until(what, seconds, probe) {
+  const end = Date.now() + seconds * 1000;
+  let last;
+  while (Date.now() < end) {
+    try {
+      const found = probe();
+      if (found) return found;
+    } catch (error) {
+      last = error;
+    }
+    await sleep(1000);
+  }
+  throw new Error(`timed out after ${seconds}s waiting for ${what}${last ? `: ${last.message}` : ''}`);
+}
+
+function screen() {
+  const xml = adb('exec-out', 'uiautomator', 'dump', '/dev/tty');
+  return [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => {
+    const attribute = (name) => node.match(new RegExp(` ${name}="([^"]*)"`))?.[1] ?? '';
+    const [x1, y1, x2, y2] = attribute('bounds').match(/\d+/g).map(Number);
+    return { text: attribute('text'), description: attribute('content-desc'), x: (x1 + x2) >> 1, y: (y1 + y2) >> 1 };
+  });
+}
+
+const match = (label) => (node) => [node.text, node.description].some((value) =>
+  label instanceof RegExp ? label.test(value) : value === label);
+const visible = (label, seconds = 20) => until(`"${label}"`, seconds, () => screen().find(match(label)));
+async function tap(label, seconds) {
+  const node = await visible(label, seconds);
+  shell(`input tap ${node.x} ${node.y}`);
+  await sleep(700);
+}
+
+const results = [];
+async function check(name, body) {
+  log(`CASE ${name}`);
+  try {
+    const detail = (await body()) ?? '';
+    results.push(`PASS ${name} ${detail}`);
+  } catch (error) {
+    results.push(`FAIL ${name} ${error.message}`);
+    try {
+      log(`screen: ${screen().flatMap((n) => [n.text, n.description]).filter(Boolean).join(' | ')}`);
+    } catch { /* the dump itself may be the failure */ }
+  }
+  log(results.at(-1));
+}
+
+const tv = new FakeTv({ dir: work, openssl: args.openssl, log });
+
+async function reconnected(since, seconds) {
+  await until('a new remote channel', seconds, () => tv.connected === 1 && tv.connections.length > since);
+  await visible('Connected', 15);
+}
+
+async function addAndPair() {
+  await tap(/^Selected TV:/);
+  await tap('TV LAN IPv4 address');
+  shell('input text 10.0.2.2');
+  shell('input keyevent 4'); // close the soft keyboard
+  await sleep(700);
+  await tap('Add TV');
+  shell('input keyevent 4'); // close the sheet
+  await sleep(1000);
+  await tap('More options');
+  await tap('Pair / re-pair');
+  await tap('Pair this TV');
+  await reconnected(0, 40);
+  const before = tv.keys.length;
+  await tap('Up');
+  await until('the key', 10, () => tv.keys.length === before + 1);
+}
+
+async function dropCase(mode) {
+  const since = tv.connections.length;
+  const keys = tv.keys.length;
+  const started = Date.now();
+  tv.drop(mode);
+  await reconnected(since, 30);
+  if (tv.keys.length !== keys) throw new Error('a key was replayed');
+  return `(reconnected in ${((tv.connections.at(-1) - started) / 1000).toFixed(1)}s, no replay)`;
+}
+
+async function backgroundCase() {
+  const since = tv.connections.length;
+  const keys = tv.keys.length;
+  shell('input keyevent 3');
+  await until('the channel to close', 15, () => tv.connected === 0);
+  await sleep(45_000);
+  if (tv.connections.length !== since) throw new Error('connected while in the background');
+  shell(`am start -n ${ACTIVITY}`);
+  await reconnected(since, 30);
+  if (tv.keys.length !== keys) throw new Error('a key was replayed');
+  return '(no attempts in 45s background; reconnected on return)';
+}
+
+async function wifiCase() {
+  const keys = tv.keys.length;
+  shell('svc wifi disable');
+  try {
+    await visible('No Wi-Fi', 30);
+    const since = tv.connections.length;
+    await tap('Up');
+    await tap(/^Selected TV:/);
+    await tap('Discover');
+    await visible('Phone not on Wi-Fi', 10);
+    // A restart clears the sheet's message, so Add TV has to report the cause itself.
+    shell(`am force-stop ${APP}`);
+    shell(`am start -n ${ACTIVITY}`);
+    await visible('No Wi-Fi', 30);
+    await tap(/^Selected TV:/);
+    await tap('TV LAN IPv4 address');
+    shell('input text 10.0.2.2');
+    shell('input keyevent 4');
+    await sleep(700);
+    await tap('Add TV');
+    await visible('Phone not on Wi-Fi', 10);
+    shell('input keyevent 4');
+    await sleep(40_000);
+    if (tv.connections.length !== since) throw new Error('connected while off Wi-Fi');
+    shell('svc wifi enable');
+    await reconnected(since, 60);
+    if (tv.keys.length !== keys) throw new Error('a key was sent or replayed');
+    return '(header "No Wi-Fi", Discover and Add TV say "Phone not on Wi-Fi", reconnected)';
+  } finally {
+    shell('svc wifi enable');
+  }
+}
+
+async function sleepCase() {
+  const keys = tv.keys.length;
+  await tv.sleep();
+  const asleepAt = Date.now();
+  await visible('Reconnecting…', 30);
+  await tap('Up'); // one held key: it expires long before the TV returns
+  await visible('Unavailable', 90);
+  await sleep(Math.max(0, asleepAt + 100_000 - Date.now()));
+  const since = tv.connections.length;
+  const wokeAt = Date.now();
+  await tv.wake();
+  const asleep = ((wokeAt - asleepAt) / 1000).toFixed(0);
+  try {
+    await until('an automatic reconnect', 90, () => tv.connections.length > since);
+  } catch {
+    const header = screen().some(match('Unavailable')) ? 'Unavailable' : 'not Unavailable';
+    throw new Error(`asleep ${asleep}s; no reconnect within 90s of waking, header ${header}`);
+  }
+  const took = (tv.connections.at(-1) - wokeAt) / 1000;
+  await visible('Connected', 15);
+  await sleep(3000);
+  if (tv.keys.length !== keys) throw new Error('the key pressed while asleep was replayed');
+  if (took > 40) throw new Error(`reconnected after ${took.toFixed(1)}s, over 40s`);
+  return `(asleep ${asleep}s; reconnected ${took.toFixed(1)}s after waking, no tap, no replay)`;
+}
+
+async function boot() {
+  createAvd();
+  execFileSync(adbPath, ['start-server'], { env, stdio: 'ignore' });
+  const output = openSync(path.join(work, 'emulator.log'), 'a');
+  const emulator = spawn(path.join(args.sdk, 'emulator', 'emulator.exe'), ['-avd', 'e2e', '-port', '5580',
+    '-no-window', '-no-audio', '-no-boot-anim', '-no-snapshot', '-wipe-data', '-gpu', 'swiftshader_indirect'],
+  { env, stdio: ['ignore', output, output] });
+  os.setPriority(emulator.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
+  await until('the emulator to boot', 600, () => shell('getprop sys.boot_completed').trim() === '1');
+  await sleep(15_000);
+  shell('input keyevent 82');
+  return emulator;
+}
+
+let emulator;
+let failed = false;
+try {
+  await tv.wake();
+  emulator = await boot();
+  log('emulator booted');
+  adb('install', '-r', path.resolve(args.apk));
+  shell(`am start -n ${ACTIVITY}`);
+  await check('connect (add by IP, pair, key)', addAndPair);
+  if (args.cases === 'all') {
+    await check('graceful drop', () => dropCase('graceful'));
+    await check('abrupt drop', () => dropCase('abrupt'));
+    await check('background/foreground', backgroundCase);
+    await check('Wi-Fi off/on', wifiCase);
+  }
+  await check('TV asleep over 90s then wakes', sleepCase);
+  log(`keys received by the fake TV: ${tv.keys.join(' ') || 'none'}`);
+  if (args['test-gradle']) {
+    await check('connected Compose tests', () => {
+      const run = spawnSync(args['test-gradle'], { shell: true, env: { ...env, ANDROID_SERIAL: SERIAL }, encoding: 'utf8', maxBuffer: 1 << 26, timeout: 900_000 });
+      writeFileSync(path.join(work, 'compose-tests.log'), `${run.stdout}\n${run.stderr}`);
+      if (run.status !== 0) throw new Error(`exit ${run.status}; see compose-tests.log`);
+    });
+  }
+} catch (error) {
+  failed = true;
+  log(`setup failed: ${error.message}`);
+} finally {
+  if (emulator) {
+    try { adb('emu', 'kill'); } catch { emulator.kill(); }
+    await until('the emulator to exit', 60, () => emulator.exitCode !== null || emulator.signalCode !== null)
+      .catch(() => emulator.kill());
+    try { execFileSync(adbPath, ['kill-server'], { env, stdio: 'ignore' }); } catch { /* already gone */ }
+    log('emulator stopped');
+  }
+  await tv.sleep();
+}
+failed ||= results.length === 0 || results.some((line) => line.startsWith('FAIL'));
+for (const line of results) log(line);
+log(failed ? 'FAILED' : 'OK');
+process.exit(failed ? 1 : 0);
