@@ -2,7 +2,7 @@
 id: dk-82cdfe54
 type: task
 created: 2026-12-27
-status: verify
+status: done
 since: 2026-12-27
 area:
 priority: P2
