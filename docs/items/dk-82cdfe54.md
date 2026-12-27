@@ -25,7 +25,7 @@ Acceptance: after a validation run its own run dir is removed once results and a
 
 - Claim: a real validation run leaves no completed run directory under G:\household-remote-ci, with its logs kept.
 - Metric: run directory present after the run (yes/no); run logs archived locally with matching bytes; other entries under household-remote-ci unchanged.
-- Method: independent validator runs the documented validation-run driver (a real emulator run, tools/emulator-e2e/run.mjs) on ANU under G:\household-remote-ci\<name>, following docs/VERIFY.md, at the baseline and at the reviewed SHA.
+- Method: independent validator runs the documented validation-run driver (a real emulator run, tools/emulator-e2e/run.mjs) on Folkvangr with --gpu host under <drive>\household-remote-ci\<name> (ANU emulators crash), following docs/VERIFY.md, at the baseline and at the reviewed SHA.
 - Runs: 1 per side.
 - Target: reviewed SHA leaves 0 run directories and keeps the logs; reserved folders unchanged.
 - Baseline: 64b1f85 (no removal step; measured by the validator).
