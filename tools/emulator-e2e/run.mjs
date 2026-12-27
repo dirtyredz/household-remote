@@ -1,9 +1,10 @@
 // End-to-end connection checks: a headless Android emulator driving the app against fake-tv.mjs.
 // Usage: node tools/emulator-e2e/run.mjs --apk <remote debug apk> --sdk <sdk with emulator and image>
 //        --work <scratch dir> [--cases all|sleep] [--openssl <path>] [--test-gradle "<command>"]
+// On exit the AVD and TV key/cert this run created in --work are removed; logs stay.
 // Only 10.0.2.2 (this host) is ever added as a TV; Discover runs only with Wi-Fi off.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, openSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, openSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -43,6 +44,8 @@ const adb = guardAdb(() => emulator, (...rest) =>
   execFileSync(adbPath, ['-s', SERIAL, ...rest], { env, encoding: 'utf8', timeout: 120_000, maxBuffer: 1 << 24 }));
 const AVD = `e2e-${process.pid}-${Date.now()}`; // unique per run, read back to verify the guest
 const shell = (command) => adb('shell', command);
+const scratch = []; // heavy or secret paths inside --work that this run created
+const claim = (...files) => scratch.push(...files.filter((file) => !existsSync(file)));
 
 function createAvd() {
   const avd = path.join(env.ANDROID_AVD_HOME, 'e2e.avd');
@@ -50,6 +53,7 @@ function createAvd() {
     .map((tag) => ({ tag, dir: path.join(args.sdk, 'system-images', 'android-36', tag, 'x86_64') }))
     .find((candidate) => existsSync(candidate.dir));
   if (!image) throw new Error('no android-36 x86_64 system image in the SDK');
+  claim(avd, path.join(env.ANDROID_AVD_HOME, `${AVD}.ini`));
   mkdirSync(avd, { recursive: true });
   writeFileSync(path.join(env.ANDROID_AVD_HOME, `${AVD}.ini`), `path=${avd}\ntarget=android-36\n`);
   writeFileSync(path.join(avd, 'config.ini'), [
@@ -118,6 +122,7 @@ async function check(name, body) {
   log(results.at(-1));
 }
 
+claim(path.join(work, 'tv-key.pem'), path.join(work, 'tv-cert.pem'));
 const tv = new FakeTv({ dir: work, openssl: args.openssl, log });
 
 async function reconnected(since, seconds) {
@@ -307,6 +312,16 @@ async function boot() {
   await until('the screen to settle', 120, () => screen().length > 0);
 }
 
+function removeScratch() {
+  for (const file of scratch) {
+    try {
+      rmSync(file, { recursive: true, force: true, maxRetries: 10, retryDelay: 1000 });
+    } catch (error) {
+      log(`could not remove ${file}: ${error.message}`);
+    }
+  }
+}
+
 let failed = false;
 try {
   await tv.wake();
@@ -344,6 +359,7 @@ try {
     log('emulator stopped');
   }
   await tv.sleep();
+  if (!running()) removeScratch();
 }
 failed ||= results.length === 0 || results.some((line) => line.startsWith('FAIL'));
 for (const line of results) log(line);

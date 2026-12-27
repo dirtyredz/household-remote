@@ -8,7 +8,7 @@ $env:TEMP = (Resolve-Path .tmp/test-temp).Path
 $env:TMP = $env:TEMP
 $daemonRegistry = Join-Path (Resolve-Path .tmp).Path 'gradle-daemon'
 .\src\android\gradlew.bat -p src/android --offline --no-daemon "-Dorg.gradle.daemon.registry.base=$daemonRegistry" ktlintCheck testRemoteDebugUnitTest testOwnerDebugUnitTest lintRemoteRelease lintOwnerRelease assembleRemoteDebug assembleOwnerDebug assembleRemoteRelease assembleOwnerRelease bundleRemoteRelease bundleOwnerRelease
-node --test src/household/export.test.mjs src/household/privacy.test.mjs src/android/releases/contract.test.mjs src/android/releases/publication.test.mjs tools/script-run/script-run.test.mjs tools/emulator-e2e/guest.test.mjs
+node --test src/household/export.test.mjs src/household/privacy.test.mjs src/android/releases/contract.test.mjs src/android/releases/publication.test.mjs tools/script-run/script-run.test.mjs tools/emulator-e2e/guest.test.mjs scripts/validation/run-dir.test.mjs
 node src/android/icons/generate-icons.mjs --check
 powershell -NoProfile -File scripts/release/signing-smoke.ps1
 dk check
@@ -32,7 +32,17 @@ These mount pure composables (`ui/remote`) with fake state and recording callbac
 
 # Emulator end-to-end (separate from the fast gate)
 
-On a machine with an emulator SDK (ANU): `node tools/emulator-e2e/run.mjs --apk <remote debug apk> --sdk <sdk with emulator + android-36 x86_64 image> --work <scratch dir>`. It boots a headless emulator, adds only the fake TV (`10.0.2.2`, ports 8001/8002 on loopback), and checks connect/pair, graceful and abrupt drops, background/foreground, Wi-Fi off/on, sleep over 90 s then wake (`Connected` within 40 s), and no key replay. `--cases sleep` runs only connect (one key) and sleep/wake, and never touches the app during or after the outage, so it can measure any build. The run refuses to start if `emulator-5580` is in use and stops only the emulator it started; `--test-gradle "<command>"` also runs connected Compose tests against that emulator. It ends `OK` or `FAILED`; logs stay in `--work`.
+On a machine with an emulator SDK (ANU): `node tools/emulator-e2e/run.mjs --apk <remote debug apk> --sdk <sdk with emulator + android-36 x86_64 image> --work <scratch dir>`. It boots a headless emulator, adds only the fake TV (`10.0.2.2`, ports 8001/8002 on loopback), and checks connect/pair, graceful and abrupt drops, background/foreground, Wi-Fi off/on, sleep over 90 s then wake (`Connected` within 40 s), and no key replay. `--cases sleep` runs only connect (one key) and sleep/wake, and never touches the app during or after the outage, so it can measure any build. The run refuses to start if `emulator-5580` is in use and stops only the emulator it started; `--test-gradle "<command>"` also runs connected Compose tests against that emulator. It ends `OK` or `FAILED`; logs stay in `--work`, while the AVD and fake TV key/cert it created there are removed.
+
+# Validation run dirs (ANU/Folkvangr)
+
+A validation run keeps everything it creates (source checkout, AVD, work dirs, logs) under `G:\household-remote-ci\<run name>` (the host's `household-remote-ci` folder), never in `repos`, `work`, `cache`, `logs` or `tmp`. It ends by copying out its results and then running, from Valhalla:
+
+```powershell
+powershell -NoProfile -File scripts/validation/remove-run.ps1 -HostName anu -Name <run name> [-DryRun]
+```
+
+It saves bounded `*.log` tails to `.tmp/validation-logs/<run name>/`, then deletes that directory. It refuses reserved or nested names, links, and dirs a running process references.
 
 # Attended phone acceptance (owner, while watching the TV)
 
