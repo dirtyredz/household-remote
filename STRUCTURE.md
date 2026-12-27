@@ -28,7 +28,7 @@
 - `src/android/releases/`: `.mjs` engines for unsigned staging, provenance, signing, manifest construction, and draft publication.
 - `src/household/`: explicit manifest export, private-data guard and offline tests. Real input is ignored `config/household.local.json`; exports stay under `.tmp/`.
 - `scripts/release/`: attended `.ps1` entry points for provisioning, signing/publication, and disposable smoke; the implementation engines live in `src/android/releases/`.
-- `scripts/validation/`: `remove-run.ps1` saves a finished ANU/Folkvangr run's logs and deletes its run dir; `run-dir.ps1` is the guarded part sent to the host, tested by `run-dir.test.mjs`.
+- `scripts/validation/`: `remove-run.ps1` saves a finished ANU/Folkvangr run's logs and deletes its run dir; `run-dir.ps1` is the guarded part sent to the host; `export-logs.ps1` writes each export to a new local directory; `run-dir.test.mjs` tests both.
 - `scripts/owner/owner-run.ps1`: verbatim owner-run 1.0.0 template.
 - `tools/script-run/`: verbatim script-run template and tests from ~/.claude/templates/scripts.
 - `tools/emulator-e2e/`: `run.mjs` boots a headless emulator and runs the connection cases; `fake-tv.mjs` is its loopback-only TV; `guest.mjs` stops all adb traffic once that emulator is gone.

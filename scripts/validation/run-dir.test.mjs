@@ -1,13 +1,14 @@
-// Guards of run-dir.ps1 against a local temp root; never contacts a build host.
+// Guards of run-dir.ps1 and the log export of export-logs.ps1 against a local temp root; never contacts a build host.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const script = fileURLToPath(new URL('./run-dir.ps1', import.meta.url));
+const exporter = fileURLToPath(new URL('./export-logs.ps1', import.meta.url));
 const quote = (text) => `'${text.replaceAll("'", "''")}'`;
 
 function sandbox(t) {
@@ -69,4 +70,19 @@ test('refuses a dir a running process references', { skip: process.platform !== 
   await new Promise((resolve) => holder.once('spawn', resolve));
   assert.match(invoke(root, 'Remove', 'busy').error, /references it/);
   assert.ok(existsSync(dir));
+});
+
+test('a second export of the same run name keeps the first', { skip: process.platform !== 'win32' }, (t) => {
+  const { base, root } = sandbox(t);
+  const archive = path.join(base, 'archive', 'run');
+  mkdirSync(path.join(root, 'run'));
+  const contents = ['first\r\n\u0000', 'second'];
+  for (const content of contents) {
+    writeFileSync(path.join(root, 'run', 'a.log'), content);
+    const command = `. ${quote(script)}; . ${quote(exporter)}; Export-RunLogs (Invoke-RunDir -Action Inspect -Root ${quote(root)} -Name run) ${quote(archive)}`;
+    const run = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', command], { encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
+  }
+  const saved = readdirSync(archive).sort().map((dir) => readFileSync(path.join(archive, dir, 'a.log'), 'utf8'));
+  assert.deepEqual(saved, contents);
 });

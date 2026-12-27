@@ -3,7 +3,7 @@
 Copy a validation run's logs off ANU/Folkvangr, then delete its run dir.
 .DESCRIPTION
 Runs from Valhalla over ssh. Deletes only <drive>:\household-remote-ci\<Name> (guards in run-dir.ps1),
-after its *.log tails are saved in .tmp/validation-logs/<Name>/. Copy out other results first.
+after its *.log tails are saved in .tmp/validation-logs/<Name>/<time>/ (new each run). Copy out other results first.
 Dry run lists the logs and size and changes nothing on the host. Exit 0 success, 1 failure.
 #>
 [CmdletBinding()]
@@ -16,6 +16,7 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '../owner/owner-run.ps1')
 Initialize-OwnerRun 'remove-run'
+. (Join-Path $PSScriptRoot 'export-logs.ps1')
 
 function Invoke-OnHost([string]$Call) {
     # The script travels on stdin, so nothing needs quoting through ssh and nothing is left on the host.
@@ -46,20 +47,14 @@ try {
     if ($size.Count -ne 1) { throw "no size report from $HostName" }
     $null, $bytes, $count = $size[0] -split ' '
     Write-Log ('{0} on {1}: {2:N1} MB in {3} files' -f $Name, $HostName, ($bytes / 1MB), $count)
-    $target = Join-Path $script:RepoRoot ".tmp/validation-logs/$Name"
-    if (-not $DryRun) { New-Item -ItemType Directory -Force -Path $target | Out-Null }
     foreach ($line in @($lines | Where-Object { $_ -like 'LOG *' })) {
-        $null, $length, $take, $relative, $data = $line -split ' '
-        $relative = $relative.Replace('%20', ' ')
-        Write-Log ('log {0}: {1} of {2} bytes' -f $relative, $take, $length)
-        if ($DryRun -or [long]$take -eq 0) { continue }
-        $content = [Convert]::FromBase64String($data)
-        if ($content.Length -ne [long]$take) { throw "truncated transfer of $relative" }
-        [IO.File]::WriteAllBytes((Join-Path $target ($relative -replace '[\\/]', '__')), $content)
+        $null, $length, $take, $relative, $null = $line -split ' '
+        Write-Log ('log {0}: {1} of {2} bytes' -f $relative.Replace('%20', ' '), $take, $length)
     }
-    if ($DryRun) { Write-Log "DRY RUN: would save those logs to $target and delete the directory." }
+    $archive = Join-Path $script:RepoRoot ".tmp/validation-logs/$Name"
+    if ($DryRun) { Write-Log "DRY RUN: would save those logs to a new directory under $archive and delete the run directory." }
     else {
-        Write-Log "logs saved to $target"
+        Write-Log "logs saved to $(Export-RunLogs $lines $archive)"
         if (@(Invoke-OnHost "Invoke-RunDir -Action Remove -Name '$Name'") -notcontains 'REMOVED') { throw 'removal not confirmed' }
         Write-Log "removed $Name from $HostName"
     }
