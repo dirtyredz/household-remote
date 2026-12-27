@@ -1,6 +1,6 @@
 // End-to-end connection checks: a headless Android emulator driving the app against fake-tv.mjs.
 // Usage: node tools/emulator-e2e/run.mjs --apk <remote debug apk> --sdk <sdk with emulator and image>
-//        --work <scratch dir> [--cases all|sleep] [--openssl <path>] [--test-gradle "<command>"]
+//        --work <scratch dir> [--cases all|sleep] [--openssl <path>] [--test-gradle "<command>"] [--gpu <mode>]
 // On exit the AVD and TV key/cert this run created in --work are removed; logs stay.
 // Only 10.0.2.2 (this host) is ever added as a TV; Discover runs only with Wi-Fi off.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
@@ -21,6 +21,7 @@ const { values: args } = parseArgs({
     cases: { type: 'string', default: 'all' },
     openssl: { type: 'string', default: 'C:\\Program Files\\Git\\usr\\bin\\openssl.exe' },
     'test-gradle': { type: 'string' },
+    gpu: { type: 'string', default: 'swiftshader_indirect' },
   },
 });
 if (!args.apk || !args.sdk || !args.work) throw new Error('--apk, --sdk and --work are required');
@@ -296,7 +297,7 @@ async function boot() {
   }
   const output = openSync(path.join(work, 'emulator.log'), 'a');
   emulator = spawn(path.join(args.sdk, 'emulator', 'emulator.exe'), ['-avd', AVD, '-port', '5580',
-    '-no-window', '-no-audio', '-no-boot-anim', '-no-snapshot', '-wipe-data', '-gpu', 'swiftshader_indirect'],
+    '-no-window', '-no-audio', '-no-boot-anim', '-no-snapshot', '-wipe-data', '-gpu', args.gpu],
   { env, stdio: ['ignore', output, output] });
   emulator.on('error', (error) => log(`emulator failed to start: ${error.message}`));
   if (emulator.pid === undefined) throw new Error('the emulator did not start');
