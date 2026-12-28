@@ -17,6 +17,6 @@
 | Remote keys | Navigation, home, source, volume, mute, channels; Exit in overflow quick actions | Pending models / latency |
 | Wake | Three magic packets on active Wi-Fi interface, bounded readiness probes | Pending standby settings |
 | App buttons | Netflix, Prime, Disney+, Jellyfin open directly by Samsung app ID (`ed.apps.launch` over the paired socket); one send per press, never held or replayed during recovery; greyed out when the TV reports the app not installed (read-only GET on connect). Calibrated key sequences removed (dk-254f8636) | Pending phone: each button opens its app on each TV |
-| Distribution | Unsigned CI, local attended signer, public release updates; current version, manual update check, and install under Settings > App updates | Pending real key / publication / phone |
+| Distribution | Unsigned CI, local attended signer, public release updates. Settings > App updates shows the current version, a manual check, download progress and Install after verification. Granting permission continues to the Android installer. | Pending emulator update check / real key / publication / phone |
 | Parent controls | Absent from both flavors | v2 only |
 | TV messages | Settings screen: 100 timestamped sanitized incoming messages and outgoing keyboard/digit frames, decoded text, clipboard Copy; retained across reconnects with a marker, cleared on TV switch/app exit | Pending owner log screenshots |
