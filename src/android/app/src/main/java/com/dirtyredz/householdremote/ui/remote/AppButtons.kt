@@ -13,6 +13,10 @@ import androidx.compose.ui.unit.dp
 import com.dirtyredz.householdremote.R
 import com.dirtyredz.householdremote.apps.AppInstall
 import com.dirtyredz.householdremote.apps.TvApp
+import com.dirtyredz.householdremote.ui.remote.controls.FitText
+import com.dirtyredz.householdremote.ui.remote.controls.RemoteButton
+import com.dirtyredz.householdremote.ui.remote.controls.RemoteMinTarget
+import com.dirtyredz.householdremote.ui.remote.controls.RemoteTarget
 
 /**
  * The four app buttons in one fixed-height row; each opens its app directly. A button the
@@ -27,7 +31,7 @@ fun AppButtons(
     modifier: Modifier = Modifier,
     compact: Boolean = false
 ) {
-    val rowHeight = if (compact) 48.dp else RemoteTarget
+    val rowHeight = if (compact) RemoteMinTarget else RemoteTarget
     val notInstalled = stringResource(R.string.app_not_installed)
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TvApp.entries.forEach { app ->
@@ -37,7 +41,7 @@ fun AppButtons(
                 onClick = { onLaunch(app) },
                 enabled = enabled(app),
                 tag = "app_${app.name}",
-                minSize = 48.dp,
+                minSize = RemoteMinTarget,
                 modifier = Modifier.weight(1f).height(rowHeight)
             ) {
                 FitText(

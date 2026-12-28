@@ -1,4 +1,4 @@
-package com.dirtyredz.householdremote.ui.remote
+package com.dirtyredz.householdremote.ui.remote.controls
 
 import androidx.compose.foundation.shape.GenericShape
 

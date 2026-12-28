@@ -14,6 +14,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dirtyredz.householdremote.R
+import com.dirtyredz.householdremote.ui.remote.controls.FitText
+import com.dirtyredz.householdremote.ui.remote.controls.RemoteButton
 
 private data class NavigationKey(val key: String, val icon: Int, val label: Int)
 

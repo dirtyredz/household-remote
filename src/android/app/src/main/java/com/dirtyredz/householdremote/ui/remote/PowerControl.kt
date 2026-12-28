@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.dirtyredz.householdremote.R
+import com.dirtyredz.householdremote.ui.remote.controls.RemoteButton
 import com.dirtyredz.householdremote.ui.theme.RemotePowerPink
 
 /** The power button's diameter, above the 48 dp floor. */

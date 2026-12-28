@@ -1,4 +1,4 @@
-package com.dirtyredz.householdremote.ui.remote
+package com.dirtyredz.householdremote.ui.remote.controls
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,9 +41,9 @@ fun RemoteRocker(
         ).border(RemoteTokens.controlBorder(enabled), MaterialTheme.shapes.large)
     if (horizontal) {
         Row(background, verticalAlignment = Alignment.CenterVertically) {
-            RockerButton(down, enabled, onKey, Modifier.size(48.dp))
+            RockerButton(down, enabled, onKey, Modifier.size(RemoteMinTarget))
             RockerLabel(label, Modifier.weight(1f))
-            RockerButton(up, enabled, onKey, Modifier.size(48.dp))
+            RockerButton(up, enabled, onKey, Modifier.size(RemoteMinTarget))
         }
     } else {
         Column(

@@ -1,4 +1,4 @@
-package com.dirtyredz.householdremote.ui.remote
+package com.dirtyredz.householdremote.ui.remote.controls
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,7 +41,7 @@ fun directionPadSide(maxWidth: Dp, maxHeight: Dp): Dp =
 fun DirectionPad(enabled: Boolean, onKey: (String) -> Unit, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val side = directionPadSide(maxWidth, maxHeight)
-        val arrow = Modifier.size(max(48.dp, side * 0.32f))
+        val arrow = Modifier.size(max(RemoteMinTarget, side * 0.32f))
         Box(
             Modifier
                 .size(side)
@@ -97,7 +97,7 @@ fun DirectionPad(enabled: Boolean, onKey: (String) -> Unit, modifier: Modifier =
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },
-                minSize = 48.dp,
+                minSize = RemoteMinTarget,
                 tag = "key_KEY_ENTER",
                 // Draw the heart without clipping the original circular touch/ripple target.
                 modifier = Modifier.size(max(54.dp, side * 0.36f)).align(Alignment.Center)
