@@ -1,5 +1,8 @@
 package com.dirtyredz.householdremote.apps
 
+import com.dirtyredz.householdremote.network.requirePrivateLan
+import com.dirtyredz.householdremote.network.shutdown
+import com.dirtyredz.householdremote.network.tvInfoHttpBuilder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -23,10 +26,10 @@ interface AppInstallProbe : AutoCloseable {
 class AppInstallClient(
     private val port: Int = 8001,
     private val allowLoopback: Boolean = false,
-    private val client: OkHttpClient = appRestClient()
+    private val client: OkHttpClient = tvInfoHttpBuilder().build()
 ) : AppInstallProbe {
     override suspend fun installed(ip: String): Map<TvApp, AppInstall> {
-        requireAppIp(ip, allowLoopback)
+        requirePrivateLan(ip, allowLoopback)
         return coroutineScope {
             TvApp.entries.map { app -> async { app to status(ip, app) } }.awaitAll().toMap()
         }
@@ -45,5 +48,5 @@ class AppInstallClient(
         }
     }
 
-    override fun close() = client.closeAppRestClient()
+    override fun close() = client.shutdown()
 }
