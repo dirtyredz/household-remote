@@ -4,6 +4,7 @@ import com.dirtyredz.householdremote.network.WifiRoute
 import com.dirtyredz.householdremote.network.socketsOrNoWifi
 import com.dirtyredz.householdremote.security.TrustRejection
 import com.dirtyredz.householdremote.security.TvTrust
+import java.net.Proxy
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -56,6 +57,9 @@ class OkHttpTvTransport(private val pingIntervalMs: Long, private val wifi: () -
         val trust = TvTrust(pinned, pairing)
         val client = trust.client(pingIntervalMs).newBuilder()
             .socketFactory(wifi().socketsOrNoWifi())
+            // OkHttp dials a system SOCKS proxy without that factory, so never use a proxy.
+            .proxy(Proxy.NO_PROXY)
+            // OkHttp dials a system SOCKS proxy without that factory, so never use a proxy.
             .build()
         val socket = client.newWebSocket(
             Request.Builder().url(url).build(),
