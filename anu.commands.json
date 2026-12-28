@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "templates": [
+    {
+      "template": "gradle",
+      "profile": "android36-jdk17",
+      "wrapper": "src/android/gradlew.bat",
+      "project": "src/android",
+      "commands": {
+        "fastGate": {
+          "tasks": [
+            "ktlintCheck",
+            "testRemoteDebugUnitTest",
+            "testOwnerDebugUnitTest",
+            "lintRemoteRelease",
+            "lintOwnerRelease",
+            "assemble",
+            "bundle"
+          ],
+          "description": "docs/VERIFY.md Gradle gate: ktlint, unit tests, release lint, unsigned APKs and bundles",
+          "timeoutSeconds": 3600
+        }
+      },
+      "reportPaths": [
+        "src/android/app/build/test-results",
+        "src/android/app/build/reports"
+      ]
+    }
+  ]
+}

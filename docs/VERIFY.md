@@ -14,6 +14,8 @@ powershell -NoProfile -File scripts/release/signing-smoke.ps1
 dk check
 ```
 
+On ANU, the `fastGate` command (`anu.commands.json`) runs the Gradle line (`assemble` and `bundle` cover the listed variants); the other lines still run locally.
+
 Use `ktlintFormat` only to format source before the gate. If cached pinned Maven dependencies are missing, rerun without `--offline` only for the owner-authorized Google/Maven Central/plugin portal resolution. Do not download other tools. Set ANDROID_HOME or git-ignored local.properties for an installed SDK. No live TV keys, full tiers, emulator or installed smoke in this gate.
 
 Before a Gradle build inspect `Get-CimInstance Win32_Process` command lines for other Android builds. Use no-daemon and in-process Kotlin compilation; stop only processes started by this work.
