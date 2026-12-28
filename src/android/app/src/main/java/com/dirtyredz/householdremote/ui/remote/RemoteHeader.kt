@@ -17,6 +17,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dirtyredz.householdremote.R
+import com.dirtyredz.householdremote.ui.remote.controls.RemoteButton
+import com.dirtyredz.householdremote.ui.remote.controls.RemoteIconButton
+import com.dirtyredz.householdremote.ui.remote.controls.RemoteMinTarget
 
 /**
  * Selected-TV picker, compact connection status, and overflow entry on one line. The picker
@@ -42,7 +45,7 @@ fun RemoteHeader(
             onClick = onPickTv,
             color = Color.Transparent,
             border = null,
-            minSize = 48.dp,
+            minSize = RemoteMinTarget,
             tag = "tv_picker",
             modifier = Modifier.weight(2f)
         ) {
@@ -70,7 +73,7 @@ fun RemoteHeader(
             color = Color.Transparent,
             border = null,
             tag = "overflow",
-            modifier = Modifier.size(48.dp)
+            modifier = Modifier.size(RemoteMinTarget)
         )
     }
 }

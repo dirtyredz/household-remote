@@ -1,4 +1,4 @@
-package com.dirtyredz.householdremote.ui.remote
+package com.dirtyredz.householdremote.ui.remote.controls
 
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.BorderStroke
@@ -25,6 +25,7 @@ import com.dirtyredz.householdremote.ui.theme.RemoteTokens
 
 /** Primary target size; never below Android's 48 dp minimum. */
 val RemoteTarget = 56.dp
+val RemoteMinTarget = 48.dp
 
 /** Brief platform haptic; the platform honours the user's touch-feedback setting. */
 @Composable

@@ -4,6 +4,9 @@ import androidx.compose.ui.unit.dp
 import com.dirtyredz.householdremote.power.PowerPhase
 import com.dirtyredz.householdremote.power.PowerState
 import com.dirtyredz.householdremote.remote.ConnectionState
+import com.dirtyredz.householdremote.ui.remote.controls.DirectionPadMax
+import com.dirtyredz.householdremote.ui.remote.controls.DirectionPadMin
+import com.dirtyredz.householdremote.ui.remote.controls.directionPadSide
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
