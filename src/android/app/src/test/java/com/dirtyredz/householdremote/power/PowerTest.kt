@@ -1,9 +1,7 @@
-package com.dirtyredz.householdremote
+package com.dirtyredz.householdremote.power
 
 import com.dirtyredz.householdremote.discovery.TvProbe
 import com.dirtyredz.householdremote.inventory.Tv
-import com.dirtyredz.householdremote.power.AwakeClock
-import com.dirtyredz.householdremote.power.awaitAwake
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

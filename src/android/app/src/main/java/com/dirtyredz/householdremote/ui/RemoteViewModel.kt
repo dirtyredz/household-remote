@@ -18,10 +18,10 @@ import com.dirtyredz.householdremote.power.PowerController
 import com.dirtyredz.householdremote.power.PowerLink
 import com.dirtyredz.householdremote.power.PowerState
 import com.dirtyredz.householdremote.remote.ConnectionStatus
-import com.dirtyredz.householdremote.remote.GridPacing
-import com.dirtyredz.householdremote.remote.KeyDispatcher
 import com.dirtyredz.householdremote.remote.RemoteSession
+import com.dirtyredz.householdremote.remote.grid.GridPacing
 import com.dirtyredz.householdremote.remote.grid.GridTyping
+import com.dirtyredz.householdremote.remote.input.KeyDispatcher
 import com.dirtyredz.householdremote.security.Credentials
 import com.dirtyredz.householdremote.ui.typing.TypingInput
 import com.dirtyredz.householdremote.ui.typing.TypingLayout

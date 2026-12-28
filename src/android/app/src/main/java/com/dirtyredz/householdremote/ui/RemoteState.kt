@@ -5,7 +5,7 @@ import com.dirtyredz.householdremote.apps.TvApp
 import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.power.PowerState
 import com.dirtyredz.householdremote.remote.ConnectionStatus
-import com.dirtyredz.householdremote.remote.GridPacing
+import com.dirtyredz.householdremote.remote.grid.GridPacing
 import com.dirtyredz.householdremote.ui.typing.TypingLayout
 
 /**

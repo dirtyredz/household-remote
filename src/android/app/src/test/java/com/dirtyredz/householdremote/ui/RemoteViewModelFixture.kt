@@ -14,9 +14,9 @@ import com.dirtyredz.householdremote.network.WifiMonitor
 import com.dirtyredz.householdremote.power.AwakeClock
 import com.dirtyredz.householdremote.power.PowerController
 import com.dirtyredz.householdremote.power.TvWake
-import com.dirtyredz.householdremote.remote.KeyDispatcher
 import com.dirtyredz.householdremote.remote.RemoteSession
 import com.dirtyredz.householdremote.remote.TvTransport
+import com.dirtyredz.householdremote.remote.input.KeyDispatcher
 import com.dirtyredz.householdremote.security.Credential
 import com.dirtyredz.householdremote.security.Credentials
 

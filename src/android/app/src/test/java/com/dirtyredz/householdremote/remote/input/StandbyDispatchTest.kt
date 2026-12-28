@@ -1,6 +1,7 @@
-package com.dirtyredz.householdremote.remote
+package com.dirtyredz.householdremote.remote.input
 
 import com.dirtyredz.householdremote.apps.TvApp
+import com.dirtyredz.householdremote.remote.SamsungProtocol
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent

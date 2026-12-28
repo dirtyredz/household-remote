@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.dirtyredz.householdremote.BuildConfig
-import com.dirtyredz.householdremote.remote.GridPacing
+import com.dirtyredz.householdremote.remote.grid.GridPacing
 import com.dirtyredz.householdremote.ui.typing.TypingLayout
 import kotlinx.coroutines.flow.StateFlow
 

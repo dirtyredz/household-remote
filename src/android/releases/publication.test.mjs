@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -106,5 +107,43 @@ test('attended signing reads nothing on the wrong HEAD and explains a failed rea
     assert.match(failedRead.stdout, /approval may have timed out/);
     assert.doesNotMatch(failedRead.stdout, /null-valued/);
     assert.equal(readFileSync(calls, 'utf8').trim(), 'read');
+  } finally { rmSync(work, { recursive: true, force: true }); }
+});
+
+test('a publisher killed inside a tool call leaves that call as the last console line', async () => {
+  const root = fileURLToPath(new URL('../../../', import.meta.url));
+  mkdirSync(join(root, '.tmp'), { recursive: true });
+  const work = mkdtempSync(join(root, '.tmp/trace-test-'));
+  try {
+    const repo = join(work, 'repo'); const sdk = join(work, 'sdk/build-tools/35.0.0');
+    for (const file of ['tools/script-run/script-run.mjs', ...['publish', 'android-tools', 'contract', 'draft', 'publication'].map(name => `src/android/releases/${name}.mjs`)]) {
+      mkdirSync(dirname(join(repo, file)), { recursive: true });
+      copyFileSync(join(root, file), join(repo, file));
+    }
+    writeFileSync(join(repo, 'package.json'), '{}');
+    writeFileSync(join(repo, 'src/android/releases/signing-certificate.json'), JSON.stringify({ certificateSha256: 'a'.repeat(64) }));
+    mkdirSync(join(sdk, 'lib'), { recursive: true });
+    for (const tool of ['aapt', 'aapt.exe', 'zipalign', 'zipalign.exe', 'lib/apksigner.jar']) writeFileSync(join(sdk, tool), '');
+    // Stubs every tool: the first call returns, the second never does. No real tool, network or key is touched.
+    const stub = join(work, 'stub.cjs');
+    writeFileSync(stub, `let calls = 0;
+      require('node:child_process').spawnSync = () => {
+        if (++calls === 1) return { status: 0, signal: null, stdout: '{}', stderr: '' };
+        require('node:fs').writeSync(2, 'blocked');
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60000);
+      };
+      require('node:module').syncBuiltinESMExports();`);
+    const child = spawn(process.execPath, ['--require', stub, join(repo, 'src/android/releases/publish.mjs'), 'v1.2.3', '1'],
+      { env: { ...process.env, ANDROID_HOME: join(work, 'sdk'), HOUSEHOLD_KEY_FILE: 'fake-key-path', HOUSEHOLD_SIGN_PASSWORD: 'fake-password' } });
+    let output = '';
+    child.stdout.on('data', data => { output += data; });
+    child.stderr.on('data', data => { if (String(data).includes('blocked')) child.kill('SIGKILL'); });
+    await once(child, 'close');
+    const lines = output.trim().split(/\r?\n/).filter(line => line.startsWith('tool '));
+    assert.equal(lines.length, 3, output);
+    assert.equal(lines[0], 'tool begin: gh api');
+    assert.match(lines[1], /^tool end: gh api elapsedMs=\d+ status=0 signal=none error=none$/);
+    assert.equal(lines[2], 'tool begin: gh api');
+    assert.ok(output.trimEnd().endsWith(lines[2]), output);
   } finally { rmSync(work, { recursive: true, force: true }); }
 });

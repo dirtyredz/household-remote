@@ -1,15 +1,8 @@
-package com.dirtyredz.householdremote
+package com.dirtyredz.householdremote.remote
 
 import com.dirtyredz.householdremote.discovery.FakeWifi
 import com.dirtyredz.householdremote.discovery.TvInfoClient
 import com.dirtyredz.householdremote.inventory.Tv
-import com.dirtyredz.householdremote.remote.ConnectionFailure
-import com.dirtyredz.householdremote.remote.ConnectionState
-import com.dirtyredz.householdremote.remote.RemoteSession
-import com.dirtyredz.householdremote.remote.SamsungProtocol
-import com.dirtyredz.householdremote.remote.SerialSessionScope
-import com.dirtyredz.householdremote.remote.SessionTiming
-import com.dirtyredz.householdremote.remote.loopbackTransport
 import com.dirtyredz.householdremote.security.Credential
 import com.dirtyredz.householdremote.security.Credentials
 import com.dirtyredz.householdremote.security.TvTrust

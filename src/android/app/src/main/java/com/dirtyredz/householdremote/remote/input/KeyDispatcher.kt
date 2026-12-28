@@ -1,5 +1,7 @@
-package com.dirtyredz.householdremote.remote
+package com.dirtyredz.householdremote.remote.input
 
+import com.dirtyredz.householdremote.remote.SamsungProtocol
+import com.dirtyredz.householdremote.remote.grid.GridPacing
 import com.dirtyredz.householdremote.remote.grid.GridPress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
