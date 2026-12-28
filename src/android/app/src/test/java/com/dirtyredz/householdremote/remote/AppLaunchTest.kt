@@ -2,6 +2,7 @@ package com.dirtyredz.householdremote.remote
 
 import com.dirtyredz.householdremote.apps.RestAppLauncher
 import com.dirtyredz.householdremote.apps.TvApp
+import com.dirtyredz.householdremote.remote.input.KeyDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope

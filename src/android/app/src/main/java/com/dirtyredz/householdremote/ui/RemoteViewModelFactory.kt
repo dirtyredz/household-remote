@@ -15,11 +15,11 @@ import com.dirtyredz.householdremote.network.phoneWifiRoute
 import com.dirtyredz.householdremote.power.MonotonicAwakeClock
 import com.dirtyredz.householdremote.power.PowerController
 import com.dirtyredz.householdremote.power.WakeOnLan
-import com.dirtyredz.householdremote.remote.GridPacingSettings
-import com.dirtyredz.householdremote.remote.KeyDispatcher
 import com.dirtyredz.householdremote.remote.OkHttpTvTransport
 import com.dirtyredz.householdremote.remote.RemoteSession
 import com.dirtyredz.householdremote.remote.SessionTiming
+import com.dirtyredz.householdremote.remote.grid.GridPacingSettings
+import com.dirtyredz.householdremote.remote.input.KeyDispatcher
 import com.dirtyredz.householdremote.security.TokenStore
 import com.dirtyredz.householdremote.ui.typing.TypingLayoutSettings
 

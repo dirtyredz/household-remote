@@ -1,4 +1,4 @@
-package com.dirtyredz.householdremote.remote
+package com.dirtyredz.householdremote.remote.input
 
 internal sealed interface InputEntry {
     val frame: String

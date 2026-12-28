@@ -1,6 +1,7 @@
 package com.dirtyredz.householdremote.remote
 
 import com.dirtyredz.householdremote.inventory.Tv
+import com.dirtyredz.householdremote.remote.input.KeyDispatcher
 import com.dirtyredz.householdremote.security.Credential
 import com.dirtyredz.householdremote.security.Credentials
 import com.dirtyredz.householdremote.security.TvTrust

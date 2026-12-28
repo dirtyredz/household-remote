@@ -4,8 +4,8 @@ import com.dirtyredz.householdremote.inventory.Household
 import com.dirtyredz.householdremote.inventory.HouseholdImport
 import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.power.WakePacket
-import com.dirtyredz.householdremote.remote.KeyDispatcher
 import com.dirtyredz.householdremote.remote.SamsungProtocol
+import com.dirtyredz.householdremote.remote.input.KeyDispatcher
 import com.dirtyredz.householdremote.selfupdate.UpdateArtifact
 import com.dirtyredz.householdremote.selfupdate.UpdateContract
 import com.dirtyredz.householdremote.selfupdate.UpdateManifest

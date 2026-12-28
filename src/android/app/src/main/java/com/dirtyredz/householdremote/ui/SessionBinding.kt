@@ -6,8 +6,8 @@ import com.dirtyredz.householdremote.power.PowerLink
 import com.dirtyredz.householdremote.power.PowerState
 import com.dirtyredz.householdremote.remote.ConnectionState
 import com.dirtyredz.householdremote.remote.ConnectionStatus
-import com.dirtyredz.householdremote.remote.KeyDispatcher
 import com.dirtyredz.householdremote.remote.RemoteSession
+import com.dirtyredz.householdremote.remote.input.KeyDispatcher
 import kotlinx.coroutines.CoroutineScope
 
 internal class SessionBinding(

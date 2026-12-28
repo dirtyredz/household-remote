@@ -1,9 +1,9 @@
 package com.dirtyredz.householdremote.ui.typing
 
 import com.dirtyredz.householdremote.apps.TvApp
-import com.dirtyredz.householdremote.remote.KeyDispatcher
 import com.dirtyredz.householdremote.remote.SamsungProtocol
 import com.dirtyredz.householdremote.remote.grid.GridTyping
+import com.dirtyredz.householdremote.remote.input.KeyDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
