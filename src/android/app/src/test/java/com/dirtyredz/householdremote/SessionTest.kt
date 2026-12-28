@@ -6,10 +6,10 @@ import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.remote.ConnectionFailure
 import com.dirtyredz.householdremote.remote.ConnectionState
 import com.dirtyredz.householdremote.remote.RemoteSession
-import com.dirtyredz.householdremote.remote.loopbackTransport
 import com.dirtyredz.householdremote.remote.SamsungProtocol
 import com.dirtyredz.householdremote.remote.SerialSessionScope
 import com.dirtyredz.householdremote.remote.SessionTiming
+import com.dirtyredz.householdremote.remote.loopbackTransport
 import com.dirtyredz.householdremote.security.Credential
 import com.dirtyredz.householdremote.security.Credentials
 import com.dirtyredz.householdremote.security.TvTrust
@@ -238,7 +238,9 @@ class SessionTest {
                         ) {
                             timedOut.add(status.message)
                         }
-                    }, { cancelled++ }, SessionTiming(approvalMs = 300), transport = loopbackTransport())
+                    }, {
+                        cancelled++
+                    }, SessionTiming(approvalMs = 300), transport = loopbackTransport())
                 try {
                     serial.onSession { session.connect(tv, true, server.port) }
                     assertNotNull(timedOut.poll(5, TimeUnit.SECONDS))
