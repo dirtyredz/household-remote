@@ -30,7 +30,7 @@ class RemoteViewModelFactory(private val application: Application) : ViewModelPr
         val connectivity = application.getSystemService(ConnectivityManager::class.java)
         val probe = TvInfoClient(connectivity::phoneWifiRoute)
         val discovery = SsdpDiscovery(application, probe, connectivity::phoneWifiRoute)
-        val wake = WakeOnLan(application)
+        val wake = WakeOnLan(connectivity::phoneWifiRoute)
         LegacyShortcuts.discard(application)
         val gridPacing = GridPacingSettings(application)
         val typingLayout = TypingLayoutSettings(application)

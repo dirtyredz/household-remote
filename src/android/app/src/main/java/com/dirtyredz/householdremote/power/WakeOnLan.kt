@@ -1,15 +1,12 @@
 package com.dirtyredz.householdremote.power
 
-import android.content.Context
-import android.net.ConnectivityManager
 import com.dirtyredz.householdremote.discovery.TvProbe
 import com.dirtyredz.householdremote.inventory.Tv
-import com.dirtyredz.householdremote.network.phoneWifiNetwork
+import com.dirtyredz.householdremote.network.WifiRoute
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.Inet4Address
 import java.net.InetAddress
-import java.net.NetworkInterface
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -65,12 +62,11 @@ suspend fun awaitAwake(
     }
 }
 
-class WakeOnLan(context: Context) : TvWake {
-    private val connectivity = context.getSystemService(ConnectivityManager::class.java)
+/** Broadcasts the wake packet over the Wi-Fi network [wifi] resolves for each call. */
+class WakeOnLan(private val wifi: () -> WifiRoute?) : TvWake {
     override suspend fun wake(mac: String) = withContext(Dispatchers.IO) {
-        val network = connectivity.phoneWifiNetwork() ?: error("Connect to Wi-Fi first")
-        val link = connectivity.getLinkProperties(network) ?: error("No LAN interface")
-        val iface = NetworkInterface.getByName(link.interfaceName) ?: error("No LAN interface")
+        val route = wifi() ?: error("Connect to Wi-Fi first")
+        val iface = route.networkInterface ?: error("No LAN interface")
         val address =
             iface.interfaceAddresses.firstOrNull {
                 it.address is Inet4Address &&
@@ -79,7 +75,7 @@ class WakeOnLan(context: Context) : TvWake {
                 ?: error("No IPv4 broadcast on Wi-Fi")
         val packet = WakePacket.bytes(mac)
         DatagramSocket(null).use { socket ->
-            network.bindSocket(socket)
+            route.bind(socket)
             socket.bind(java.net.InetSocketAddress(address.address, 0))
             socket.broadcast = true
             repeat(3) {
