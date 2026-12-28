@@ -8,9 +8,9 @@ import com.dirtyredz.householdremote.apps.AppLauncher
 import com.dirtyredz.householdremote.apps.TvApp
 import com.dirtyredz.householdremote.discovery.SsdpDiscovery
 import com.dirtyredz.householdremote.discovery.TvProbe
-import com.dirtyredz.householdremote.inventory.Household
 import com.dirtyredz.householdremote.inventory.HouseholdImport
 import com.dirtyredz.householdremote.inventory.HouseholdRepository
+import com.dirtyredz.householdremote.inventory.HouseholdState
 import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.network.NoWifiException
 import com.dirtyredz.householdremote.network.WifiMonitor
@@ -38,7 +38,8 @@ typealias RemoteSessionFactory = (
     Credentials,
     (ConnectionStatus) -> Unit,
     () -> Unit,
-    (Boolean) -> Unit
+    (Boolean) -> Unit,
+    (Tv) -> Unit
 ) -> RemoteSession
 
 typealias KeyDispatcherFactory = (
@@ -56,7 +57,7 @@ typealias PowerControllerFactory = (
 ) -> PowerController
 
 class RemoteViewModel(
-    private val repository: HouseholdRepository,
+    repository: HouseholdRepository,
     private val probe: TvProbe,
     private val appProbe: AppInstallProbe,
     private val appLauncher: AppLauncher,
@@ -71,11 +72,11 @@ class RemoteViewModel(
     initialTypingLayout: TypingLayout = TypingLayout.Shared,
     private val saveTypingLayout: (TypingLayout) -> Unit = {}
 ) : ViewModel() {
-    private var household = repository.load()
+    private val household = HouseholdState(repository)
     private val mutable = MutableStateFlow(
         RemoteState(
             household.tvs,
-            household.tvs.find { it.id == household.selected },
+            household.selected,
             gridDelayMs = GridPacing.coerce(initialGridDelayMs),
             typingLayout = initialTypingLayout
         )
@@ -136,7 +137,11 @@ class RemoteViewModel(
                 dispatcher.cancel()
                 dismissKeyboard()
             },
-            ::tvImeChanged
+            ::tvImeChanged,
+            { tv ->
+                household.saveAddress(tv)
+                refresh()
+            }
         )
         dispatcher = dispatcherFactory(
             viewModelScope,
@@ -262,18 +267,7 @@ class RemoteViewModel(
     }
 
     private fun refresh() {
-        updateState {
-            it.copy(
-                tvs = household.tvs,
-                selected = household.tvs.find { tv -> tv.id == household.selected }
-            )
-        }
-    }
-
-    private fun updateHousehold(update: (Household) -> Household) {
-        household = update(household)
-        repository.save(household)
-        refresh()
+        updateState { it.copy(tvs = household.tvs, selected = household.selected) }
     }
 
     private fun disconnectForSelection() {
@@ -287,7 +281,8 @@ class RemoteViewModel(
     fun select(tv: Tv) {
         operation?.cancel()
         disconnectForSelection()
-        updateHousehold { it.copy(selected = tv.id) }
+        household.select(tv)
+        refresh()
         if (foreground) session.connect(tv)
     }
 
@@ -338,22 +333,22 @@ class RemoteViewModel(
         updateState { it.copy(message = "Discovering TVs…") }
         discovery.discover()
     }) { report ->
-        updateHousehold { repository.merge(it, report.tvs) }
+        household.merge(report.tvs)
+        refresh()
         updateState { it.copy(message = report.summary) }
     }
 
     fun add(ip: String) = lanAction({ probe.probe(ip.trim()) }) { tv ->
         disconnectForSelection()
-        updateHousehold { current ->
-            val merged = repository.merge(current, listOf(tv))
-            merged.copy(selected = merged.tvs.first { it.mac == tv.mac }.id)
-        }
+        household.add(tv)
+        refresh()
         if (foreground) state.value.selected?.let { session.connect(it) }
     }
 
     fun importManifest(text: String) = action {
         val imported = HouseholdImport.parse(text)
-        updateHousehold { repository.merge(it, imported.tvs) }
+        household.merge(imported.tvs)
+        refresh()
         updateState {
             it.copy(message = "Imported ${imported.tvs.size} TV(s); each phone must pair")
         }
