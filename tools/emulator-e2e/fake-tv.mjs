@@ -15,6 +15,7 @@ export class FakeTv {
   #servers = [];
   #sockets = new Set();
   #channels = new Set();
+  #pings = 0;
 
   constructor({ dir, openssl, log }) {
     this.log = log;
@@ -78,6 +79,20 @@ export class FakeTv {
     return this.#channels.size;
   }
 
+  /** How many remote channels answer a ping in time; a half-open leftover does not. */
+  async responsive(timeoutMs) {
+    const answers = await Promise.all([...this.#channels].map((channel) => new Promise((resolve) => {
+      const id = String(++this.#pings);
+      const timer = setTimeout(() => resolve(false), timeoutMs);
+      channel.pongs.set(id, () => {
+        clearTimeout(timer);
+        resolve(true);
+      });
+      channel.socket.write(frame(9, Buffer.from(id)));
+    })));
+    return answers.filter(Boolean).length;
+  }
+
   #upgrade(request, socket) {
     const accept = createHash('sha1')
       .update(`${request.headers['sec-websocket-key']}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
@@ -86,7 +101,7 @@ export class FakeTv {
       + `Sec-WebSocket-Accept: ${accept}\r\n\r\n`);
     // The raw TCP socket under this TLS socket, for a real connection reset.
     const raw = [...this.#sockets].find((s) => s.remotePort === socket.remotePort && s.localPort === 8002);
-    const channel = { socket, raw };
+    const channel = { socket, raw, pongs: new Map() };
     this.#channels.add(channel);
     socket.on('close', () => this.#channels.delete(channel));
     socket.on('error', () => this.#channels.delete(channel));
@@ -96,6 +111,7 @@ export class FakeTv {
       for (let next = parse(pending); next; next = parse(pending)) {
         pending = pending.subarray(next.length);
         if (next.opcode === 9) socket.write(frame(10, next.payload));
+        if (next.opcode === 10) channel.pongs.get(next.payload.toString())?.();
         if (next.opcode === 8) socket.end(frame(8, next.payload));
         if (next.opcode === 1) this.#message(next.payload.toString());
       }

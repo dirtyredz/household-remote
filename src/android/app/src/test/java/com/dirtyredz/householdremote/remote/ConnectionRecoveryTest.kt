@@ -59,7 +59,7 @@ class ConnectionRecoveryTest {
         val session = RemoteSession(serial.scope, store, { status ->
             if (status.ready) dispatcher.start()
             states.add(status.state)
-        }, { dispatcher.cancel() }, timing)
+        }, { dispatcher.cancel() }, timing, transport = loopbackTransport(timing))
         val proxy: FaultProxy?
 
         init {

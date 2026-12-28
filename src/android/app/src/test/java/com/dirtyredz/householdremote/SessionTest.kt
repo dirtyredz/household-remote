@@ -6,6 +6,7 @@ import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.remote.ConnectionFailure
 import com.dirtyredz.householdremote.remote.ConnectionState
 import com.dirtyredz.householdremote.remote.RemoteSession
+import com.dirtyredz.householdremote.remote.loopbackTransport
 import com.dirtyredz.householdremote.remote.SamsungProtocol
 import com.dirtyredz.householdremote.remote.SerialSessionScope
 import com.dirtyredz.householdremote.remote.SessionTiming
@@ -100,7 +101,7 @@ class SessionTest {
                 val session = RemoteSession(serial.scope, store, { status ->
                     states.add(status.state)
                     events.add(status.message)
-                }, {})
+                }, {}, transport = loopbackTransport())
                 fun awaitStatus(expected: String) {
                     val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
                     while (System.nanoTime() <
@@ -191,7 +192,7 @@ class SessionTest {
                     RemoteSession(serial.scope, store, { status ->
                         states.add(status.state)
                         status.failure?.let(failed::add)
-                    }, {}, SessionTiming(backoffMs = listOf(50)))
+                    }, {}, SessionTiming(backoffMs = listOf(50)), transport = loopbackTransport())
                 try {
                     serial.onSession { session.connect(tv, false, server.port) }
                     assertEquals(ConnectionFailure.TrustChanged, failed.poll(5, TimeUnit.SECONDS))
@@ -237,7 +238,7 @@ class SessionTest {
                         ) {
                             timedOut.add(status.message)
                         }
-                    }, { cancelled++ }, SessionTiming(approvalMs = 300))
+                    }, { cancelled++ }, SessionTiming(approvalMs = 300), transport = loopbackTransport())
                 try {
                     serial.onSession { session.connect(tv, true, server.port) }
                     assertNotNull(timedOut.poll(5, TimeUnit.SECONDS))

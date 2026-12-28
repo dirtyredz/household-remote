@@ -11,7 +11,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { FakeTv } from './fake-tv.mjs';
-import { alive, guardAdb, verifyGuest } from './guest.mjs';
+import { alive, guardAdb, verifyGuest, verifyWifiRoute } from './guest.mjs';
 
 const { values: args } = parseArgs({
   options: {
@@ -70,7 +70,7 @@ async function until(what, seconds, probe) {
   let last;
   while (Date.now() < end) {
     try {
-      const found = probe();
+      const found = await probe();
       if (found) return found;
     } catch (error) {
       last = error;
@@ -127,8 +127,10 @@ claim(path.join(work, 'tv-key.pem'), path.join(work, 'tv-cert.pem'));
 const tv = new FakeTv({ dir: work, openssl: args.openssl, log });
 
 async function reconnected(since, seconds) {
-  await until('a new remote channel', seconds, () => tv.connected === 1 && tv.connections.length > since);
+  await until('one new responsive remote channel', seconds,
+    async () => tv.connections.length > since && (await tv.responsive(2000)) === 1);
   await visible('Connected', 15);
+  verifyWifiRoute(shell);
 }
 
 const shows = (label) => (nodes) => nodes.some(match(label));
