@@ -1,0 +1,4 @@
+# LF on every checkout: generated icons and palette are byte-checked, and the Windows CI runner may use core.autocrlf=true.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf

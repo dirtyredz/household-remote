@@ -22,6 +22,12 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      # The self-hosted workspace persists, and checkout does not rewrite unchanged files when
+      # .gitattributes changes their line endings.
+      - name: Re-apply line endings
+        run: |
+          git rm -r -q --cached .
+          git reset -q --hard
       - name: Gradle fast gate
         run: .\src\android\gradlew.bat -p src/android --no-daemon ktlintCheck testRemoteDebugUnitTest testOwnerDebugUnitTest lintRemoteRelease lintOwnerRelease assembleRemoteDebug assembleOwnerDebug assembleRemoteRelease assembleOwnerRelease bundleRemoteRelease bundleOwnerRelease
       - name: Node tests
