@@ -17,13 +17,11 @@ interface AppLauncher : AutoCloseable {
 
 /** REST launcher for the TV's unauthenticated application endpoint. */
 class RestAppLauncher(
-    private val port: Int = 8001,
-    private val allowLoopback: Boolean = false,
     private val client: OkHttpClient = tvInfoHttpBuilder().build()
 ) : AppLauncher {
     /** A non-2xx reply or I/O failure returns false so the controller can use its fallback. */
     override suspend fun launch(ip: String, app: TvApp): Boolean = withContext(Dispatchers.IO) {
-        val url = appUrl(ip, app, port, allowLoopback)
+        val url = appUrl(ip, app)
         try {
             val request = Request.Builder()
                 .url(url)

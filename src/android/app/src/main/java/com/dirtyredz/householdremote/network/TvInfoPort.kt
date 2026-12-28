@@ -11,9 +11,8 @@ internal fun tvInfoHttpBuilder(): OkHttpClient.Builder = OkHttpClient.Builder()
     .followRedirects(false)
     .retryOnConnectionFailure(false)
 
-/** Refuses any address off the private LAN; [allowLoopback] admits 127.0.0.1 for tests. */
-internal fun requirePrivateLan(ip: String, allowLoopback: Boolean) {
-    require(PrivateLan.privateIp(ip) || (allowLoopback && ip == "127.0.0.1")) {
+internal fun requirePrivateLan(ip: String) {
+    require(PrivateLan.privateIp(ip)) {
         "Use a private LAN IPv4 address"
     }
 }

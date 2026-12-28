@@ -25,8 +25,8 @@ object SamsungProtocol {
             "KEY_CHUP", "KEY_CHDOWN", "KEY_INFO", "KEY_TOOLS"
         ) +
             (0..9).map { "KEY_$it" }
-    fun url(ip: String, token: String, port: Int = 8002): HttpUrl =
-        "https://$ip:$port/api/v2/channels/samsung.remote.control"
+    fun url(ip: String, token: String): HttpUrl =
+        "https://$ip:8002/api/v2/channels/samsung.remote.control"
             .toHttpUrl().newBuilder().addQueryParameter(
                 "name",
                 Base64.getEncoder().encodeToString("TV Tuneup".toByteArray())

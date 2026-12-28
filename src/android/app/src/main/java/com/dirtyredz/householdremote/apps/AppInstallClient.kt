@@ -24,12 +24,10 @@ interface AppInstallProbe : AutoCloseable {
  * network blip never greys out a button; only a definite 404 does.
  */
 class AppInstallClient(
-    private val port: Int = 8001,
-    private val allowLoopback: Boolean = false,
     private val client: OkHttpClient = tvInfoHttpBuilder().build()
 ) : AppInstallProbe {
     override suspend fun installed(ip: String): Map<TvApp, AppInstall> {
-        requirePrivateLan(ip, allowLoopback)
+        requirePrivateLan(ip)
         return coroutineScope {
             TvApp.entries.map { app -> async { app to status(ip, app) } }.awaitAll().toMap()
         }
@@ -38,7 +36,7 @@ class AppInstallClient(
     private suspend fun status(ip: String, app: TvApp): AppInstall = withContext(Dispatchers.IO) {
         try {
             val request = Request.Builder()
-                .url(appUrl(ip, app, port, allowLoopback))
+                .url(appUrl(ip, app))
                 .build()
             client.newCall(request).execute().use { AppInstall.fromHttpStatus(it.code) }
         } catch (error: CancellationException) {

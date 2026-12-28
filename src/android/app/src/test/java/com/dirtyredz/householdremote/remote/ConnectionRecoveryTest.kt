@@ -1,6 +1,8 @@
 package com.dirtyredz.householdremote.remote
 
 import com.dirtyredz.householdremote.inventory.Tv
+import com.dirtyredz.householdremote.network.FAKE_TV_IP
+import com.dirtyredz.householdremote.network.loopbackAddress
 import com.dirtyredz.householdremote.remote.input.KeyDispatcher
 import com.dirtyredz.householdremote.security.Credential
 import com.dirtyredz.householdremote.security.Credentials
@@ -40,7 +42,7 @@ class ConnectionRecoveryTest {
         }
     }
 
-    private val tv = Tv("fake", "Fake", "test", "AA:BB:CC:DD:EE:FF", "127.0.0.1")
+    private val tv = Tv("fake", "Fake", "test", "AA:BB:CC:DD:EE:FF", FAKE_TV_IP)
 
     /** A paired fake TV behind an optional fault proxy, with the app's session and dispatcher. */
     private inner class Harness(timing: SessionTiming, proxied: Boolean) : AutoCloseable {
@@ -57,22 +59,24 @@ class ConnectionRecoveryTest {
         val keys = LinkedBlockingQueue<String>()
         val server = MockWebServer()
         lateinit var dispatcher: KeyDispatcher
-        val session = RemoteSession(serial.scope, store, { status ->
-            if (status.ready) dispatcher.start()
-            states.add(status.state)
-        }, { dispatcher.cancel() }, timing, transport = loopbackTransport(timing))
+        val session: RemoteSession
         val proxy: FaultProxy?
 
         init {
-            dispatcher = KeyDispatcher(serial.scope, session::send, {})
             server.useHttps(
                 HandshakeCertificates.Builder().heldCertificate(
                     certificate
                 ).build().sslSocketFactory()
             )
             repeat(3) { server.enqueue(tvResponse()) }
-            server.start()
+            server.start(loopbackAddress, 0)
             proxy = if (proxied) FaultProxy(server.port) else null
+            val transport = loopbackTransport(proxy?.port ?: server.port, timing)
+            session = RemoteSession(serial.scope, store, { status ->
+                if (status.ready) dispatcher.start()
+                states.add(status.state)
+            }, { dispatcher.cancel() }, timing, transport = transport)
+            dispatcher = KeyDispatcher(serial.scope, session::send, {})
         }
 
         private fun tvResponse() = MockResponse.Builder().webSocketUpgrade(
@@ -93,7 +97,7 @@ class ConnectionRecoveryTest {
         fun <T> onSession(block: () -> T): T = serial.onSession(block)
 
         fun connect() {
-            onSession { session.connect(tv, false, proxy?.port ?: server.port) }
+            onSession { session.connect(tv) }
             await(ConnectionState.Connected)
             assertEquals("saved-token", server.takeRequest().url.queryParameter("token"))
         }

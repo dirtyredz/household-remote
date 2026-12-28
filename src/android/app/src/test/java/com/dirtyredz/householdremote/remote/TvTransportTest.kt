@@ -1,6 +1,7 @@
 package com.dirtyredz.householdremote.remote
 
 import com.dirtyredz.householdremote.discovery.FakeWifi
+import com.dirtyredz.householdremote.network.LoopbackSockets
 import com.dirtyredz.householdremote.network.WifiRoute
 import com.dirtyredz.householdremote.network.directSockets
 import com.dirtyredz.householdremote.security.TvTrust
@@ -28,8 +29,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The production transport as session tests use it: loopback stands in for Wi-Fi. */
-fun loopbackTransport(timing: SessionTiming = SessionTiming()) =
-    OkHttpTvTransport(timing.pingIntervalMs) { FakeWifi(SocketFactory.getDefault()) }
+fun loopbackTransport(peerPort: Int, timing: SessionTiming = SessionTiming()) =
+    OkHttpTvTransport(timing.pingIntervalMs) { FakeWifi(LoopbackSockets(peerPort, 8002)) }
 
 /** The production socket against a loopback TLS peer that refuses the upgrade. */
 class TvTransportTest {

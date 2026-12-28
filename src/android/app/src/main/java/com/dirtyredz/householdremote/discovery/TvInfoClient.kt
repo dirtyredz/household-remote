@@ -34,14 +34,12 @@ class TvInfoClient(private val wifi: () -> WifiRoute?) : TvProbe {
         .connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
         .build()
 
-    override suspend fun probe(ip: String): Tv = probe(ip, 8001, false)
-
-    suspend fun probe(ip: String, port: Int, testLoopback: Boolean): Tv =
+    override suspend fun probe(ip: String): Tv =
         withContext(Dispatchers.IO) {
-            requirePrivateLan(ip, testLoopback)
+            requirePrivateLan(ip)
             val route = wifi() ?: throw NoWifiException()
             val call = client.newBuilder().socketFactory(route.sockets).build().newCall(
-                Request.Builder().url("http://$ip:$port/api/v2/").build()
+                Request.Builder().url("http://$ip:8001/api/v2/").build()
             )
             // execute() blocks the thread, so only cancelling the call ends it early.
             val canceller = launch(start = CoroutineStart.UNDISPATCHED) {
@@ -73,7 +71,7 @@ class TvInfoClient(private val wifi: () -> WifiRoute?) : TvProbe {
                             mac,
                             ip
                         )
-                    if (testLoopback) tv else HouseholdRules.validate(tv)
+                    HouseholdRules.validate(tv)
                 }
             } catch (error: IOException) {
                 ensureActive() // a cancelled call fails here; report the cancellation instead
