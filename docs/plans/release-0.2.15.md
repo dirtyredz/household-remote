@@ -15,7 +15,8 @@ The lead's decision after the trim (2026-12-28); it overrides the text below whe
 
 S4 Diagnosis: none (both defects are read directly in `scripts/release/sign-and-publish.ps1` around line 20 and in its check order against `publish.mjs:21-24`; the silent stop is excluded). S4 Validation: the validator runs the wrong-HEAD and failing-read cases with stub commands, baseline on 32f67d3; target: zero secret reads on wrong HEAD, plain message and nonzero exit on a failing read.
 
-S4 Baseline (32f67d3, 2026-12-28): wrong HEAD made 2 secret reads before failing; a failing password read ended in "You cannot call a method on a null-valued expression". Harness: `.tmp/s4-validator/measure.ps1` in the `0215-s4-baseline` worktree.
+Baseline: (S4, 32f67d3, 2026-12-28) wrong HEAD made 2 secret reads before failing; a failing password read ended in "You cannot call a method on a null-valued expression". Harness: `.tmp/s4-validator/measure.ps1` in the `0215-s4-baseline` worktree.
+Result (c44a983): PASS, zero secret reads on wrong HEAD and a plain message on a failed read; report in `.tmp/plan-0215/validator/s4-validator/`.
 
 ## Owner asks (verbatim)
 
@@ -33,9 +34,8 @@ Base `main` at `32f67d3670962556da13c4c5aade4cdd03bc8126`. Plan destination `doc
 
 Diagnosis: none (S1–S3 are explicit structural backlog tasks with no reported behavioural defect).
 
-Diagnosis: pending (`dk-d5e6b97f`, release tooling).
+Diagnosis: none (`dk-d5e6b97f` narrowed by Chosen scope to two defects read directly in the script).
 
-Challenge: pending (`dk-d5e6b97f`, no challenge report available).
 
 ## Placement
 
