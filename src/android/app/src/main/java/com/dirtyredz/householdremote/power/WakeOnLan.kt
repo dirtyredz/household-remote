@@ -7,6 +7,7 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.NetworkInterface
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -62,25 +63,33 @@ suspend fun awaitAwake(
     }
 }
 
-/** Broadcasts the wake packet over the Wi-Fi network [wifi] resolves for each call. */
-class WakeOnLan(private val wifi: () -> WifiRoute?) : TvWake {
+/** The address a wake packet is sent from and the broadcast address it goes to. */
+data class LanBroadcast(val local: InetAddress, val broadcast: InetAddress)
+
+private fun ipv4Broadcast(iface: NetworkInterface): LanBroadcast? = iface.interfaceAddresses
+    .firstOrNull { it.address is Inet4Address && it.broadcast != null }
+    ?.let { LanBroadcast(it.address, it.broadcast) }
+
+/**
+ * Broadcasts the wake packet over the Wi-Fi network [wifi] resolves for each call. [lanOf] is a test
+ * seam: a test machine's loopback interface has no broadcast address.
+ */
+class WakeOnLan(
+    private val wifi: () -> WifiRoute?,
+    private val lanOf: (NetworkInterface) -> LanBroadcast? = ::ipv4Broadcast
+) : TvWake {
     override suspend fun wake(mac: String) = withContext(Dispatchers.IO) {
         val route = wifi() ?: error("Connect to Wi-Fi first")
         val iface = route.networkInterface ?: error("No LAN interface")
-        val address =
-            iface.interfaceAddresses.firstOrNull {
-                it.address is Inet4Address &&
-                    it.broadcast != null
-            }
-                ?: error("No IPv4 broadcast on Wi-Fi")
+        val lan = lanOf(iface) ?: error("No IPv4 broadcast on Wi-Fi")
         val packet = WakePacket.bytes(mac)
         DatagramSocket(null).use { socket ->
             route.bind(socket)
-            socket.bind(java.net.InetSocketAddress(address.address, 0))
+            socket.bind(java.net.InetSocketAddress(lan.local, 0))
             socket.broadcast = true
             repeat(3) {
                 socket.send(
-                    DatagramPacket(packet, packet.size, address.broadcast as InetAddress, 9)
+                    DatagramPacket(packet, packet.size, lan.broadcast, 9)
                 )
                 delay(150)
             }
