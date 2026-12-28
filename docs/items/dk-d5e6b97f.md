@@ -25,6 +25,8 @@ v0.2.4 signing, 2026-10-30: when 1Password was locked, the first attempt stopped
 
 v0.2.7 signing, 2026-10-30: four attempts timed out on the second (password) approval prompt, which the owner could not find in time. Separately, publish refused with "Check out the release commit in a clean worktree before signing" because main had moved one commit past the tag. That refusal came only after both approvals had already been spent. The successful run came from a detached worktree at the tag. Fix: check that HEAD equals the tag commit before reading any secret, or have the script create its own detached worktree at the tag; ask for one approval, not two.
 
+What's left: the unexplained silent stop only (cause unknown). The tag/HEAD/clean check, the failed-read message, the SDK default and stage log lines shipped in 0.2.15; hand-fed IDs and the single approval are superseded by the signing broker.
+
 ## Notes
 
 ### 2026-12-28T13:34:45.863Z · open · agent
