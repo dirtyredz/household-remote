@@ -39,7 +39,7 @@ typealias RemoteSessionFactory = (
     (ConnectionStatus) -> Unit,
     () -> Unit,
     (Boolean) -> Unit,
-    (Tv) -> Unit
+    (Tv, String) -> Tv
 ) -> RemoteSession
 
 typealias KeyDispatcherFactory = (
@@ -138,9 +138,8 @@ class RemoteViewModel(
                 dismissKeyboard()
             },
             ::tvImeChanged,
-            { tv ->
-                household.saveAddress(tv)
-                refresh()
+            { tv, from ->
+                household.saveAddress(tv, from).also { refresh() }
             }
         )
         dispatcher = dispatcherFactory(

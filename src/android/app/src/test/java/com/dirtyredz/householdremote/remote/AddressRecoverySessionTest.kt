@@ -65,7 +65,7 @@ class AddressRecoverySessionTest {
                 scans++
                 moved
             },
-            saveAddress = { error("Unauthenticated address") },
+            saveAddress = { _, _ -> error("Unauthenticated address") },
             transport = peer
         )
         session.connect(tv)
