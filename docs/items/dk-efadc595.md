@@ -2,8 +2,8 @@
 id: dk-efadc595
 type: task
 created: 2026-10-30
-status: todo
-since: 2026-10-30
+status: wip
+since: 2026-12-28
 area: ui
 priority: P2
 rank: zzzy
