@@ -13,7 +13,7 @@ The lead's decision after the trim (2026-12-28); it overrides everything below, 
 
 Validation (cheapest form): debug APKs, `remote` flavor, one Folkvangr emulator. A throwaway patch in an exported copy, identical on both SHAs, removes the debug rejection and points the updater at a loopback HTTP feed on `10.0.2.2` that serves a throttled APK (about 20 s) with a higher version code; never committed. Candidate run: two different percentages seen; decline the permission (no installer, Install stays); Install again and grant (installer opens with no further tap); cancel and tap Install (opens once); accept (new version code, exactly one APK GET). Baseline: the same feed on the pre-change SHA, showing no progress and a second tap after granting. The real-data check in the asks table is this debug-APK run.
 
-Baseline: pending
+Baseline: 59f3a85, 2026-12-28: 0 visible progress percentages, 1 extra tap needed after granting the permission, 1 APK GET. Driver and evidence in `.tmp/plan-0216/baseline/validator/`.
 
 ## Owner asks (verbatim)
 
