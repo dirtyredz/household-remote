@@ -5,8 +5,8 @@ created: 2026-12-28
 status: todo
 since: 2026-12-28
 area: android
-priority: P2
-rank: zzzzzzzt
+priority: P3
+rank: zzw
 parent:
 fixes: []
 blocked_by: []
@@ -31,3 +31,7 @@ What's left: unconfirmed on a real phone; turn Wi-Fi off and on there. 0.2.17 do
 ### 2026-12-28T17:40:05.681Z · open · agent
 
 (agent; the resolved note above was recorded as owner by mistake) 2026-12-28: not confirmed on a real phone. Only emulator sightings; the relayed 'real phone' report had no source (Skippy). 0.2.17 does not claim to fix this.
+
+### 2026-12-28T21:04:30.978Z · open · agent
+
+2026-12-28 owner phone check on 0.2.17: Wi-Fi off/on with the app open left 'No Wi-Fi' and reconnected: Pass. The after-switching-apps variant was not part of the check.
