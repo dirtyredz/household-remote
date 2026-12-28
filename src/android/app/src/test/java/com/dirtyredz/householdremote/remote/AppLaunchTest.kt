@@ -138,7 +138,8 @@ class AppLaunchTest {
         h.dispatcher.start()
         advanceTimeBy(10_000)
         runCurrent()
-        assertEquals(listOf(SamsungProtocol.launch(TvApp.Netflix.appId, SamsungProtocol.DEEP_LINK)), h.sent)
+        val netflix = SamsungProtocol.launch(TvApp.Netflix.appId, SamsungProtocol.DEEP_LINK)
+        assertEquals(listOf(netflix), h.sent)
         h.dispatcher.cancel()
     }
 
