@@ -47,6 +47,7 @@ class JellyfinGridTypingTest {
         ).flatMap { keys(it) }
         assertEquals(expected, presses.map { it.key })
         assertEquals(listOf("shift", "a", "b", "!#1", "1", "_", "ABC", "z"), entered())
+        assertTrue(presses.all { it.paced })
         assertEquals(0, ignored)
     }
 
@@ -90,7 +91,8 @@ class JellyfinGridTypingTest {
         grid.open()
         presses.clear()
         assertTrue(grid.edit("", "h"))
-        assertEquals(listOf(GridPress("KEY_DOWN", "h"), GridPress("KEY_ENTER", "h")), presses)
+        val down = GridPress("KEY_DOWN", paced = true, target = "h")
+        assertEquals(listOf(down, down.copy(key = "KEY_ENTER")), presses)
     }
 
     @Test fun switchingKeyboardsInvalidatesFocus() {

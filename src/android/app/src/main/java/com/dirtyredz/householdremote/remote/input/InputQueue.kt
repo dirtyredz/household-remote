@@ -37,7 +37,7 @@ internal class InputQueue(private val controlLimit: Int = CONTROL_LIMIT) {
     }
 
     fun grid(presses: List<InputEntry.Grid>): Boolean {
-        if (entries.size + presses.size > 8192) return false
+        if (entries.size + presses.size > GRID_LIMIT) return false
         entries.addAll(presses)
         liveSnapshot = null
         return true
@@ -86,5 +86,6 @@ internal class InputQueue(private val controlLimit: Int = CONTROL_LIMIT) {
 
     private companion object {
         const val CONTROL_LIMIT = 16
+        const val GRID_LIMIT = 8192
     }
 }

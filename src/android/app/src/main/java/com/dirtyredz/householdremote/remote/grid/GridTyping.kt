@@ -1,6 +1,6 @@
 package com.dirtyredz.householdremote.remote.grid
 
-data class GridPress(val key: String, val target: String? = null)
+data class GridPress(val key: String, val paced: Boolean, val target: String? = null)
 
 /** Tracks the projected tail of the ordered queue, never a cursor recovered from a connection. */
 class GridTyping(
@@ -46,8 +46,9 @@ private class GridWalk(private val keyboard: GridKeyboard, var focus: GridFocus)
 
     /** Plans [code], or plans nothing and returns false when this keyboard cannot type it. */
     fun type(code: Int): Boolean {
-        if (keyboard.directDigits && code in '0'.code..'9'.code) {
-            presses += GridPress("KEY_${code.toChar()}")
+        val digit = keyboard.directDigit(code)
+        if (digit != null) {
+            presses += GridPress(digit, paced = false)
             return true
         }
         val candidates = keyboard.targets(code) ?: return false
@@ -81,7 +82,9 @@ private class GridWalk(private val keyboard: GridKeyboard, var focus: GridFocus)
     private fun press(label: String) {
         val layout = focus.page.layout
         val target = layout.cell(label)
-        presses += (layout.path(focus.cell, target) + "KEY_ENTER").map { GridPress(it, label) }
+        presses += (layout.path(focus.cell, target) + keyboard.okKey).map {
+            GridPress(it, paced = true, target = label)
+        }
         focus = focus.copy(cell = target)
     }
 }

@@ -36,13 +36,17 @@ class GridKeyboard(
     val shift: GridKey? = null,
     val shiftMode: ShiftMode = ShiftMode.OneShot,
     /** Digits use KEY_0..KEY_9 and never move the highlight (shared apps; Netflix PINs). */
-    val directDigits: Boolean = false,
-    startLabel: String = "a"
+    private val directDigits: Boolean = false,
+    startLabel: String = "a",
+    val okKey: String = "KEY_ENTER"
 ) {
     val start = GridFocus(pages.first(), pages.first().layout.cell(startLabel))
     private val targets: Map<Int, List<GridKey>> = buildTargets()
 
     fun page(name: String): GridPage = pages.first { it.name == name }
+
+    fun directDigit(code: Int): String? =
+        if (directDigits && code in '0'.code..'9'.code) "KEY_${code.toChar()}" else null
 
     /** Candidate keys in page order, or null when nothing on this keyboard types [code]. */
     fun targets(code: Int): List<GridKey>? = targets[code]
