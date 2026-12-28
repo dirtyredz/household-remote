@@ -7,6 +7,7 @@ import com.dirtyredz.householdremote.security.Credentials
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /**
@@ -32,11 +33,15 @@ class RemoteSession(
     private val cancelled: () -> Unit,
     private val timing: SessionTiming = SessionTiming(),
     private val imeChanged: (Boolean) -> Unit = {},
+    private val rediscover: suspend (Tv) -> String? = { null },
+    private val saveAddress: (Tv) -> Unit = {},
     private val transport: TvTransport = OkHttpTvTransport(timing.pingIntervalMs)
 ) {
     private data class Target(val tv: Tv, val port: Int)
 
     private var target: Target? = null
+    private var candidate: Tv? = null
+    private var scanned = false
 
     /** The TV (by MAC) that needs the user, and why; outlives background and Wi-Fi changes. */
     private var halted: Pair<String, ConnectionFailure>? = null
@@ -157,7 +162,7 @@ class RemoteSession(
     }
 
     private fun open(pairingAttempt: Boolean) {
-        val tv = target?.tv ?: return
+        val tv = candidate ?: target?.tv ?: return
         val port = target?.port ?: return
         val id = ++attempt
         pairing = pairingAttempt
@@ -239,6 +244,12 @@ class RemoteSession(
     }
 
     private fun established() {
+        candidate?.let { tv ->
+            saveAddress(tv)
+            target = target?.copy(tv = tv)
+            messages.selectTv(tv.mac, listOf(tv.name, tv.mac, tv.ip))
+            candidate = null
+        }
         attemptTimer?.cancel()
         attemptTimer = null
         window?.cancel()
@@ -262,6 +273,7 @@ class RemoteSession(
 
     private fun dropped(id: Int, failure: ConnectionFailure) {
         if (id != attempt) return
+        val wasConnected = state == ConnectionState.Connected
         val wasPairing = pairing
         val wasProbe = probing
         teardownAttempt()
@@ -271,12 +283,13 @@ class RemoteSession(
             !recover -> terminal(null, ConnectionStatus.AFTER_STANDBY)
             !network -> park()
             wasProbe -> scheduleProbe()
-            else -> beginRecovery(timing.backoff(failures))
+            else -> beginRecovery(timing.backoff(failures), scan = !wasConnected)
         }
     }
 
-    private fun beginRecovery(firstWaitMs: Long) {
+    private fun beginRecovery(firstWaitMs: Long, scan: Boolean = false) {
         if (window == null) {
+            scanned = false
             val epoch = owner
             window = scope.launch {
                 delay(timing.recoveryWindowMs)
@@ -288,6 +301,13 @@ class RemoteSession(
         val epoch = owner
         retry = scope.launch {
             delay(firstWaitMs)
+            if (scan && !scanned) {
+                scanned = true
+                val tv = checkNotNull(target).tv
+                val ip = rediscover(tv)
+                ensureActive()
+                if (ip != null) candidate = tv.copy(ip = ip)
+            }
             if (epoch == owner) {
                 retry = null
                 open(false)
@@ -353,6 +373,7 @@ class RemoteSession(
     }
 
     private fun stopRecovery() {
+        candidate = null
         window?.cancel()
         window = null
         retry?.cancel()

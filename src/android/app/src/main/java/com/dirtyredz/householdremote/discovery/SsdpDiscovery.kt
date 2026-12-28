@@ -5,6 +5,7 @@ import com.dirtyredz.householdremote.inventory.HouseholdImport
 import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.network.NoWifiException
 import com.dirtyredz.householdremote.network.WifiRoute
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -33,6 +34,16 @@ class SsdpDiscovery(
 ) {
     constructor(context: Context, info: TvProbe, wifi: () -> WifiRoute?) :
         this(info, { AndroidMulticastLock(context) }, { AndroidSsdpSocket(wifi()) })
+
+    suspend fun replacementIp(tv: Tv): String? = try {
+        discover().tvs.firstOrNull {
+            it.mac == tv.mac && it.ip != tv.ip && HouseholdImport.privateIp(it.ip)
+        }?.ip
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        null
+    }
 
     suspend fun discover(): DiscoveryReport = withContext(Dispatchers.IO) {
         val probes = linkedMapOf<String, Deferred<Result<Tv>>>()

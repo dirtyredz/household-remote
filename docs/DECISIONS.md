@@ -72,6 +72,10 @@ Rejected: OkHttp `retryOnConnectionFailure` (an HTTP retry, not WebSocket recove
 
 Amendment (2026-12-22, dk-4bbfb674): a TV that woke after the window was never picked up without a tap. After the window the header still reads "Unavailable", and while foregrounded on Wi-Fi the session makes one attempt at a time, starting 30 s apart (dk-15368004), emitting no status unless it connects or fails terminally. Selection change, background, Wi-Fi loss and terminal failures stop it; a drop after standby never starts it; no input is held or replayed. Discover and Add by IP off Wi-Fi report "Phone not on Wi-Fi" without touching the network.
 
+Amendment (2026-12-28, dk-b147d361)
+
+After a live drop, retry the saved IP first. A transport failure opening that address allows one Wi-Fi discovery scan within the existing 60 s window. This limits multicast traffic when a TV is asleep. Keep the matching MAC's new address through transient failures and quiet probes until success or recovery stops. Only the saved certificate pin and channel connect authorize changing the inventory. Trust failures at either address remain terminal.
+
 ## ADR: Inferred power toggle and typed connection status (2026-10-28)
 
 Status: accepted (owner approved the plan's assumptions 2026-10-28).

@@ -27,6 +27,7 @@ class RemoteViewModelFactory(private val application: Application) : ViewModelPr
         require(modelClass == RemoteViewModel::class.java)
         val connectivity = application.getSystemService(ConnectivityManager::class.java)
         val probe = TvInfoClient(connectivity::phoneWifiRoute)
+        val discovery = SsdpDiscovery(application, probe, connectivity::phoneWifiRoute)
         val wake = WakeOnLan(application)
         LegacyShortcuts.discard(application)
         val gridPacing = GridPacingSettings(application)
@@ -40,11 +41,19 @@ class RemoteViewModelFactory(private val application: Application) : ViewModelPr
             probe = probe,
             appProbe = AppInstallClient(),
             appLauncher = RestAppLauncher(),
-            discovery = SsdpDiscovery(application, probe, connectivity::phoneWifiRoute),
+            discovery = discovery,
             wifi = AndroidWifiMonitor(application),
             credentials = TokenStore(application),
-            sessionFactory = { scope, credentials, status, cancelled, imeChanged ->
-                RemoteSession(scope, credentials, status, cancelled, imeChanged = imeChanged)
+            sessionFactory = { scope, credentials, status, cancelled, imeChanged, saveAddress ->
+                RemoteSession(
+                    scope,
+                    credentials,
+                    status,
+                    cancelled,
+                    imeChanged = imeChanged,
+                    rediscover = discovery::replacementIp,
+                    saveAddress = saveAddress
+                )
             },
             dispatcherFactory = { scope, send, status, delayMs, gridAttempt ->
                 KeyDispatcher(scope, send, status, gridDelayMs = delayMs, gridAttempt = gridAttempt)
