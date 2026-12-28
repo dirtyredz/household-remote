@@ -35,7 +35,7 @@ class RemoteSession(
     private val imeChanged: (Boolean) -> Unit = {},
     private val rediscover: suspend (Tv) -> String? = { null },
     private val saveAddress: (Tv, String) -> Tv = { tv, _ -> tv },
-    private val transport: TvTransport = OkHttpTvTransport(timing.pingIntervalMs)
+    private val transport: TvTransport
 ) {
     private data class Target(val tv: Tv, val port: Int)
 

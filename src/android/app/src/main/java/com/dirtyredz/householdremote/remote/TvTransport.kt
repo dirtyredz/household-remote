@@ -1,5 +1,7 @@
 package com.dirtyredz.householdremote.remote
 
+import com.dirtyredz.householdremote.network.WifiRoute
+import com.dirtyredz.householdremote.network.socketsOrNoWifi
 import com.dirtyredz.householdremote.security.TrustRejection
 import com.dirtyredz.householdremote.security.TvTrust
 import okhttp3.HttpUrl
@@ -41,8 +43,10 @@ fun interface TvTransport {
 /**
  * Production transport: one isolated, pin-checking OkHttp client per attempt with the
  * protocol ping/pong heartbeat. Certificate refusals are typed so they are never retried.
+ * Every attempt leaves over the Wi-Fi route resolved for it, or fails as a transport failure.
  */
-class OkHttpTvTransport(private val pingIntervalMs: Long) : TvTransport {
+class OkHttpTvTransport(private val pingIntervalMs: Long, private val wifi: () -> WifiRoute?) :
+    TvTransport {
     override fun open(
         url: HttpUrl,
         pinned: String?,
@@ -50,7 +54,9 @@ class OkHttpTvTransport(private val pingIntervalMs: Long) : TvTransport {
         events: TransportEvents
     ): TransportSocket {
         val trust = TvTrust(pinned, pairing)
-        val client = trust.client(pingIntervalMs)
+        val client = trust.client(pingIntervalMs).newBuilder()
+            .socketFactory(wifi().socketsOrNoWifi())
+            .build()
         val socket = client.newWebSocket(
             Request.Builder().url(url).build(),
             object : WebSocketListener() {
