@@ -8,7 +8,7 @@
 |   `-- workflows/          unsigned Android CI and draft release jobs
 |-- config/                 fictional public example
 |-- docs/                   living maps, verification, plans, research notes, and Docket items
-|-- scripts/                owner, release and validation cleanup entry points
+|-- scripts/                owner, release, validation cleanup and CI runner entry points
 |-- src/
 |   |-- android/            app build, resources, release engines, and icon source
 |   `-- household/          local manifest export and privacy guard
@@ -32,7 +32,8 @@
 - `scripts/owner/owner-run.ps1`: verbatim owner-run 1.0.0 template.
 - `tools/script-run/`: verbatim script-run template and tests from ~/.claude/templates/scripts.
 - `tools/emulator-e2e/`: `run.mjs` boots a headless emulator and runs the connection cases; `fake-tv.mjs` is its loopback-only TV; `guest.mjs` stops all adb traffic once that emulator is gone.
-- `.github/workflows/`: unsigned Android CI and draft release jobs.
+- `.github/workflows/`: unsigned Android CI and draft release jobs, on the repository's own ANU runner (no hosted runners).
+- `scripts/ci-runner/`: `setup-runner.ps1` installs that runner on ANU (dry run unless `-Apply`); `job-started.ps1` waits for spare ANU capacity.
 - `config/`: fictional inventory example only; no household data shipped.
 - `docs/`: living maps, verification and distribution notes; `plans/` records implementation plans, `research/` records supporting research notes, `releases/` holds the per-version release statements publication requires, and `items/` contains Docket work items.
 
