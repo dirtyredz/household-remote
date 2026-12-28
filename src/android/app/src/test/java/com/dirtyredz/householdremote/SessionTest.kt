@@ -1,5 +1,6 @@
 package com.dirtyredz.householdremote
 
+import com.dirtyredz.householdremote.discovery.FakeWifi
 import com.dirtyredz.householdremote.discovery.TvInfoClient
 import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.remote.ConnectionFailure
@@ -13,6 +14,7 @@ import com.dirtyredz.householdremote.security.Credentials
 import com.dirtyredz.householdremote.security.TvTrust
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import javax.net.SocketFactory
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -51,7 +53,7 @@ class SessionTest {
                 ).build()
             )
             server.start()
-            val info = TvInfoClient()
+            val info = TvInfoClient { FakeWifi(SocketFactory.getDefault()) }
             try {
                 assertEquals(tv.mac, info.probe("127.0.0.1", server.port, true).mac)
             } finally {

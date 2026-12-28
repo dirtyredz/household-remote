@@ -61,7 +61,7 @@ class SsdpDiscoveryTest {
         val found = discovery({
             FakeSocket(listOf(SsdpReply("192.168.1.151", samsung)))
         }).discover()
-        assertEquals(listOf("192.168.1.151"), found.map { it.ip })
+        assertEquals(listOf("192.168.1.151"), found.tvs.map { it.ip })
         assertEquals("lock.acquire", events.first())
         assertEquals("socket.open", events[1])
         assertTrue(events.indexOf("send") > events.indexOf("lock.acquire"))
@@ -114,7 +114,7 @@ class SsdpDiscoveryTest {
             )
         )
         val found = discovery({ socket }).discover()
-        assertEquals(listOf("192.168.1.151", "192.168.1.155"), found.map { it.ip })
+        assertEquals(listOf("192.168.1.151", "192.168.1.155"), found.tvs.map { it.ip })
         assertEquals(2, socket.sends)
     }
 }

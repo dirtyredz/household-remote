@@ -2,8 +2,8 @@
 id: dk-f9ffdca0
 type: bug
 created: 2026-12-22
-status: todo
-since: 2026-12-22
+status: done
+since: 2026-12-27
 area:
 priority: P2
 rank: zzzzzzw
