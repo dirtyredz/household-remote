@@ -4,10 +4,12 @@ import com.dirtyredz.householdremote.inventory.HouseholdImport
 import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.network.NoWifiException
 import com.dirtyredz.householdremote.network.WifiRoute
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -73,6 +75,9 @@ class TvInfoClient(private val wifi: () -> WifiRoute?) : TvProbe {
                         )
                     if (testLoopback) tv else HouseholdImport.validate(tv)
                 }
+            } catch (error: IOException) {
+                ensureActive() // a cancelled call fails here; report the cancellation instead
+                throw error
             } finally {
                 canceller.cancel()
             }
