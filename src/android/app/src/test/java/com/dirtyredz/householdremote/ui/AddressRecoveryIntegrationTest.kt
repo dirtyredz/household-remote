@@ -6,7 +6,7 @@ import com.dirtyredz.householdremote.discovery.SsdpReply
 import com.dirtyredz.householdremote.discovery.SsdpSocket
 import com.dirtyredz.householdremote.discovery.TvProbe
 import com.dirtyredz.householdremote.inventory.Household
-import com.dirtyredz.householdremote.inventory.HouseholdImport
+import com.dirtyredz.householdremote.inventory.HouseholdCodec
 import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.remote.ConnectionState
 import com.dirtyredz.householdremote.remote.PairedPeer
@@ -21,7 +21,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
-import kotlinx.serialization.encodeToString
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -104,7 +103,7 @@ class AddressRecoveryIntegrationTest {
                 peer.attempts.receive().closed()
                 val candidate = peer.attempts.receive()
                 val manifest = Household(listOf(imported))
-                model.importManifest(HouseholdImport.json.encodeToString(manifest))
+                model.importManifest(HouseholdCodec.encode(manifest))
                 model.state.first { it.selected?.ip == imported.ip }
                 candidate.message("""{"event":"ms.channel.connect","data":{}}""")
                 yield() // the session handles the connect event

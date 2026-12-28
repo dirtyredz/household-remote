@@ -1,6 +1,6 @@
 package com.dirtyredz.householdremote.discovery
 
-import com.dirtyredz.householdremote.inventory.HouseholdImport
+import com.dirtyredz.householdremote.inventory.HouseholdRules
 import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.network.NoWifiException
 import com.dirtyredz.householdremote.network.WifiRoute
@@ -73,7 +73,7 @@ class TvInfoClient(private val wifi: () -> WifiRoute?) : TvProbe {
                             mac,
                             ip
                         )
-                    if (testLoopback) tv else HouseholdImport.validate(tv)
+                    if (testLoopback) tv else HouseholdRules.validate(tv)
                 }
             } catch (error: IOException) {
                 ensureActive() // a cancelled call fails here; report the cancellation instead

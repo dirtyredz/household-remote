@@ -1,9 +1,9 @@
 package com.dirtyredz.householdremote.discovery
 
 import android.content.Context
-import com.dirtyredz.householdremote.inventory.HouseholdImport
 import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.network.NoWifiException
+import com.dirtyredz.householdremote.network.PrivateLan
 import com.dirtyredz.householdremote.network.WifiRoute
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
@@ -37,7 +37,7 @@ class SsdpDiscovery(
 
     suspend fun replacementIp(tv: Tv): String? = try {
         discover().tvs.firstOrNull {
-            it.mac == tv.mac && it.ip != tv.ip && HouseholdImport.privateIp(it.ip)
+            it.mac == tv.mac && it.ip != tv.ip && PrivateLan.privateIp(it.ip)
         }?.ip
     } catch (error: CancellationException) {
         throw error
@@ -62,7 +62,7 @@ class SsdpDiscovery(
                     val reply = socket.receive(RECEIVE_SLICE_MS) ?: continue
                     replies++
                     if (isSamsung(reply) &&
-                        HouseholdImport.privateIp(reply.ip)
+                        PrivateLan.privateIp(reply.ip)
                     ) {
                         probes.getOrPut(reply.ip) { async { probe(reply.ip) } }
                     }

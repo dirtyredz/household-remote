@@ -7,8 +7,8 @@ import com.dirtyredz.householdremote.apps.TvApp
 import com.dirtyredz.householdremote.discovery.SsdpDiscovery
 import com.dirtyredz.householdremote.discovery.TvProbe
 import com.dirtyredz.householdremote.inventory.Household
-import com.dirtyredz.householdremote.inventory.HouseholdImport
 import com.dirtyredz.householdremote.inventory.HouseholdRepository
+import com.dirtyredz.householdremote.inventory.HouseholdRules
 import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.network.WifiMonitor
 import com.dirtyredz.householdremote.power.AwakeClock
@@ -29,7 +29,7 @@ class FakeHouseholds(private var saved: Household = Household()) : HouseholdRepo
         saves++
     }
     override fun merge(current: Household, found: Iterable<Tv>) =
-        found.fold(current, HouseholdImport::merge)
+        found.fold(current, HouseholdRules::merge)
 }
 
 /** A phone Wi-Fi the test turns on and off. */

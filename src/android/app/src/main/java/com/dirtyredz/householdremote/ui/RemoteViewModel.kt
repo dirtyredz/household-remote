@@ -8,7 +8,7 @@ import com.dirtyredz.householdremote.apps.AppLauncher
 import com.dirtyredz.householdremote.apps.TvApp
 import com.dirtyredz.householdremote.discovery.SsdpDiscovery
 import com.dirtyredz.householdremote.discovery.TvProbe
-import com.dirtyredz.householdremote.inventory.HouseholdImport
+import com.dirtyredz.householdremote.inventory.HouseholdCodec
 import com.dirtyredz.householdremote.inventory.HouseholdRepository
 import com.dirtyredz.householdremote.inventory.HouseholdState
 import com.dirtyredz.householdremote.inventory.Tv
@@ -317,7 +317,7 @@ class RemoteViewModel(
     }
 
     fun importManifest(text: String) = action {
-        val imported = HouseholdImport.parse(text)
+        val imported = HouseholdCodec.decode(text)
         household.merge(imported.tvs)
         refresh()
         updateState {
