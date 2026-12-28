@@ -1,6 +1,7 @@
 package com.dirtyredz.householdremote.remote
 
 import com.dirtyredz.householdremote.inventory.Tv
+import com.dirtyredz.householdremote.network.NO_WIFI_MESSAGE
 import com.dirtyredz.householdremote.security.Credential
 import com.dirtyredz.householdremote.security.Credentials
 import kotlinx.coroutines.CoroutineScope
@@ -15,7 +16,7 @@ import kotlinx.coroutines.launch
  * has its own id. Every callback, timer and retry checks the identity it was created for, so
  * stale work after a replacement is inert. A transient drop retries with [SessionTiming]
  * backoff, one attempt at a time, inside a bounded window. After the window the target stays
- * Unavailable and one quiet attempt is made every [SessionTiming.probeIntervalMs], so a TV
+ * Unavailable and quiet attempts start [SessionTiming.probeIntervalMs] apart, so a TV
  * that wakes later is picked up without a tap. Trust, pairing and protocol
  * failures never retry. Input is cancelled on every teardown and never replayed here.
  * A trust, pairing or denial stop is also remembered per TV across [disconnect], so a later
@@ -55,6 +56,9 @@ class RemoteSession(
     private var attemptTimer: Job? = null
     private var stableTimer: Job? = null
     private var retry: Job? = null
+
+    /** Runs from the start of the latest quiet probe; the next one waits it out. */
+    private var probeSpacing: Job? = null
     private var window: Job? = null
     var state = ConnectionState.Offline
         private set
@@ -239,6 +243,7 @@ class RemoteSession(
         attemptTimer = null
         window?.cancel()
         window = null
+        endProbeSpacing()
         probing = false
         // Approval is over: a later drop is an ordinary one, not a failed pairing.
         pairing = false
@@ -290,17 +295,23 @@ class RemoteSession(
         }
     }
 
-    /** One silent attempt later; only an outcome other than a transport failure is reported. */
+    /** The next silent attempt; only an outcome other than a transport failure is reported. */
     private fun scheduleProbe() {
         val epoch = owner
         retry = scope.launch {
-            delay(timing.probeIntervalMs)
+            probeSpacing?.join() ?: delay(timing.probeIntervalMs)
             if (epoch == owner) {
                 retry = null
                 probing = true
+                probeSpacing = scope.launch { delay(timing.probeIntervalMs) }
                 open(false)
             }
         }
+    }
+
+    private fun endProbeSpacing() {
+        probeSpacing?.cancel()
+        probeSpacing = null
     }
 
     /** Holds the target with no attempt, timer or window until Wi-Fi returns. */
@@ -309,7 +320,7 @@ class RemoteSession(
         stopRecovery()
         teardownAttempt()
         parked = true
-        emit(ConnectionState.Unavailable, ConnectionStatus.NO_WIFI)
+        emit(ConnectionState.Unavailable, NO_WIFI_MESSAGE)
     }
 
     private fun exhausted() {
@@ -346,6 +357,7 @@ class RemoteSession(
         window = null
         retry?.cancel()
         retry = null
+        endProbeSpacing()
     }
 
     private fun stopAll() {

@@ -1,6 +1,7 @@
 package com.dirtyredz.householdremote.discovery
 
 import com.dirtyredz.householdremote.inventory.Tv
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -101,6 +102,44 @@ class SsdpDiscoveryTest {
         } catch (_: SecurityException) {
         }
         assertTrue(events.isEmpty())
+    }
+
+    @Test fun aHangingCandidateDoesNotHoldTheResultPastFiveSeconds() = runTest {
+        // Behaves like TvInfoClient against a silent peer: gives up after its 3 s call timeout.
+        val slow = object : TvProbe {
+            override suspend fun probe(ip: String): Tv {
+                if (ip.endsWith(".20")) {
+                    delay(3_000)
+                    throw java.io.InterruptedIOException("timeout")
+                }
+                return probe.probe(ip)
+            }
+        }
+        // The real 4 s window, with the hanging peer answering first.
+        val scan = SsdpDiscovery(slow, { lock }, {
+            val replies = ArrayDeque(
+                listOf(
+                    SsdpReply("192.168.1.20", samsung),
+                    SsdpReply("192.168.1.151", samsung)
+                )
+            )
+            object : SsdpSocket {
+                override fun send(payload: ByteArray) {}
+                override fun receive(timeoutMs: Int) = replies.removeFirstOrNull()
+                    ?: run {
+                        Thread.sleep(timeoutMs.toLong())
+                        null
+                    }
+                override fun close() {}
+            }
+        })
+        val start = System.nanoTime()
+        val found = scan.discover()
+        val tookMs = (System.nanoTime() - start) / 1_000_000
+        println("Discover with one hanging candidate took $tookMs ms")
+        assertEquals(listOf("192.168.1.151"), found.tvs.map { it.ip })
+        assertEquals(mapOf(ProbeFailure.Timeout to 1), found.failures)
+        assertTrue("took $tookMs ms", tookMs <= 5_000)
     }
 
     @Test fun onlySamsungPrivateRepliesAreProbedAndQueryIsResent() = runTest {

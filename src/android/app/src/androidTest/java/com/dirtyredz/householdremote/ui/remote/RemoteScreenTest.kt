@@ -34,6 +34,7 @@ import com.dirtyredz.householdremote.R
 import com.dirtyredz.householdremote.apps.AppInstall
 import com.dirtyredz.householdremote.apps.TvApp
 import com.dirtyredz.householdremote.inventory.Tv
+import com.dirtyredz.householdremote.network.NO_WIFI_MESSAGE
 import com.dirtyredz.householdremote.power.PowerPhase
 import com.dirtyredz.householdremote.power.PowerState
 import com.dirtyredz.householdremote.remote.ConnectionState
@@ -181,7 +182,7 @@ class RemoteScreenTest {
     @Test fun remoteFitsWithTheWifiActionAtLargeText() {
         state = connected.copy(
             onWifi = false,
-            connection = ConnectionStatus(ConnectionState.Unavailable, ConnectionStatus.NO_WIFI)
+            connection = ConnectionStatus(ConnectionState.Unavailable, NO_WIFI_MESSAGE)
         )
         mount(fontScale = 1.3f, width = 360, height = 640)
         assertFits(360, 640)
@@ -231,7 +232,7 @@ class RemoteScreenTest {
         show(
             connected.copy(
                 onWifi = false,
-                connection = ConnectionStatus(ConnectionState.Unavailable, ConnectionStatus.NO_WIFI)
+                connection = ConnectionStatus(ConnectionState.Unavailable, NO_WIFI_MESSAGE)
             )
         )
         rule.onNodeWithTag("connection")
