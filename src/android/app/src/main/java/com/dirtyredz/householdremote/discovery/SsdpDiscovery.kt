@@ -3,6 +3,8 @@ package com.dirtyredz.householdremote.discovery
 import android.content.Context
 import com.dirtyredz.householdremote.inventory.HouseholdImport
 import com.dirtyredz.householdremote.inventory.Tv
+import com.dirtyredz.householdremote.network.NoWifiException
+import com.dirtyredz.householdremote.network.WifiRoute
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -12,6 +14,7 @@ import kotlinx.coroutines.withContext
  * Finds Samsung TVs by SSDP, then confirms each with [info] (:8001/api/v2/). Mirrors the LAN-proven Node
  * reference in tv-tuneup (`ssdp.mjs`): query `ssdp:all`, keep replies that mention Samsung, resend once
  * because UDP is lossy. The multicast lock is held from before the first send until the socket is closed.
+ * The [DiscoveryReport] counts what each stage saw, so an empty result says where it stopped.
  */
 class SsdpDiscovery(
     private val info: TvProbe,
@@ -20,11 +23,12 @@ class SsdpDiscovery(
     private val windowMs: Long = 4_000,
     private val resendAfterMs: Long = 700
 ) {
-    constructor(context: Context, info: TvProbe) :
-        this(info, { AndroidMulticastLock(context) }, { AndroidSsdpSocket(context) })
+    constructor(context: Context, info: TvProbe, wifi: () -> WifiRoute?) :
+        this(info, { AndroidMulticastLock(context) }, { AndroidSsdpSocket(wifi()) })
 
-    suspend fun discover(): List<Tv> = withContext(Dispatchers.IO) {
+    suspend fun discover(): DiscoveryReport = withContext(Dispatchers.IO) {
         val candidates = linkedSetOf<String>()
+        var replies = 0
         lock().withLock {
             openSocket().use { socket ->
                 val start = System.nanoTime()
@@ -37,6 +41,7 @@ class SsdpDiscovery(
                         sends++
                     }
                     val reply = socket.receive(RECEIVE_SLICE_MS) ?: continue
+                    replies++
                     if (isSamsung(reply) &&
                         HouseholdImport.privateIp(reply.ip)
                     ) {
@@ -45,16 +50,26 @@ class SsdpDiscovery(
                 }
             }
         }
-        val result = mutableListOf<Tv>()
+        val verified = mutableListOf<Tv>()
+        val failures = mutableMapOf<ProbeFailure, Int>()
         for (ip in candidates) {
             currentCoroutineContext().ensureActive()
             try {
-                result += info.probe(ip)
+                verified += info.probe(ip)
+            } catch (error: NoWifiException) {
+                throw error
             } catch (error: Exception) {
                 currentCoroutineContext().ensureActive()
+                failures.merge(ProbeFailure.of(error), 1, Int::plus)
             }
         }
-        result.distinctBy { it.mac }
+        DiscoveryReport(
+            verified.distinctBy { it.mac },
+            replies,
+            candidates.size,
+            verified.size,
+            failures
+        )
     }
 
     private fun isSamsung(reply: SsdpReply) = reply.text.contains("samsung", ignoreCase = true)

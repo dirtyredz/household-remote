@@ -1,6 +1,7 @@
 package com.dirtyredz.householdremote.ui
 
 import android.app.Application
+import android.net.ConnectivityManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.dirtyredz.householdremote.apps.AppInstallClient
@@ -10,6 +11,7 @@ import com.dirtyredz.householdremote.discovery.SsdpDiscovery
 import com.dirtyredz.householdremote.discovery.TvInfoClient
 import com.dirtyredz.householdremote.inventory.TvRepository
 import com.dirtyredz.householdremote.network.AndroidWifiMonitor
+import com.dirtyredz.householdremote.network.phoneWifiRoute
 import com.dirtyredz.householdremote.power.MonotonicAwakeClock
 import com.dirtyredz.householdremote.power.PowerController
 import com.dirtyredz.householdremote.power.WakeOnLan
@@ -23,7 +25,8 @@ class RemoteViewModelFactory(private val application: Application) : ViewModelPr
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         require(modelClass == RemoteViewModel::class.java)
-        val probe = TvInfoClient()
+        val connectivity = application.getSystemService(ConnectivityManager::class.java)
+        val probe = TvInfoClient(connectivity::phoneWifiRoute)
         val wake = WakeOnLan(application)
         LegacyShortcuts.discard(application)
         val gridPacing = GridPacingSettings(application)
@@ -37,7 +40,7 @@ class RemoteViewModelFactory(private val application: Application) : ViewModelPr
             probe = probe,
             appProbe = AppInstallClient(),
             appLauncher = RestAppLauncher(),
-            discovery = SsdpDiscovery(application, probe),
+            discovery = SsdpDiscovery(application, probe, connectivity::phoneWifiRoute),
             wifi = AndroidWifiMonitor(application),
             credentials = TokenStore(application),
             sessionFactory = { scope, credentials, status, cancelled, imeChanged ->

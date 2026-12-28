@@ -12,6 +12,7 @@ import com.dirtyredz.householdremote.inventory.Household
 import com.dirtyredz.householdremote.inventory.HouseholdImport
 import com.dirtyredz.householdremote.inventory.HouseholdRepository
 import com.dirtyredz.householdremote.inventory.Tv
+import com.dirtyredz.householdremote.network.NoWifiException
 import com.dirtyredz.householdremote.network.WifiMonitor
 import com.dirtyredz.householdremote.power.PowerController
 import com.dirtyredz.householdremote.power.PowerLink
@@ -311,21 +312,37 @@ class RemoteViewModel(
         }
     }
 
-    /** Work that reaches the TVs over the LAN; off Wi-Fi it names that cause instead. */
-    private fun lanAction(block: suspend () -> Unit) = action {
-        check(state.value.onWifi) { ConnectionStatus.NO_WIFI }
-        block()
+    /**
+     * Work that reaches the TVs over the LAN. Off Wi-Fi, from the start or by the time [search] ends either
+     * way, it names that cause and never reaches [apply].
+     */
+    private fun <T> lanAction(search: suspend () -> T, apply: (T) -> Unit) = action {
+        requireWifi()
+        val result = try {
+            search()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            requireWifi()
+            throw error
+        }
+        requireWifi()
+        apply(result)
     }
 
-    fun discover() = lanAction {
+    private fun requireWifi() {
+        if (!state.value.onWifi) throw NoWifiException()
+    }
+
+    fun discover() = lanAction({
         updateState { it.copy(message = "Discovering TVs…") }
-        val found = discovery.discover()
-        updateHousehold { repository.merge(it, found) }
-        updateState { it.copy(message = "Found ${found.size} TV(s)") }
+        discovery.discover()
+    }) { report ->
+        updateHousehold { repository.merge(it, report.tvs) }
+        updateState { it.copy(message = report.summary) }
     }
 
-    fun add(ip: String) = lanAction {
-        val tv = probe.probe(ip.trim())
+    fun add(ip: String) = lanAction({ probe.probe(ip.trim()) }) { tv ->
         disconnectForSelection()
         updateHousehold { current ->
             val merged = repository.merge(current, listOf(tv))
