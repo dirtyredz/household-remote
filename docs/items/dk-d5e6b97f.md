@@ -24,3 +24,9 @@ Fix: always write an end/error line (catch unhandled rejections and child exits)
 v0.2.4 signing, 2026-10-30: when 1Password was locked, the first attempt stopped with a clear message (desktop app connection timed out). In the second attempt the key document was retrieved, but the password read hit an authorization timeout, and the script then stopped with "You cannot call a method on a null-valued expression" instead of naming the 1Password approval timeout. The owner had to approve two sequential prompts, one for the document and one for the password. Fix: check the op result before using it, and report the timeout plainly; consider a single op run or inject so that one approval covers both. The third attempt succeeded in about 4 minutes.
 
 v0.2.7 signing, 2026-10-30: four attempts timed out on the second (password) approval prompt, which the owner could not find in time. Separately, publish refused with "Check out the release commit in a clean worktree before signing" because main had moved one commit past the tag. That refusal came only after both approvals had already been spent. The successful run came from a detached worktree at the tag. Fix: check that HEAD equals the tag commit before reading any secret, or have the script create its own detached worktree at the tag; ask for one approval, not two.
+
+## Notes
+
+### 2026-12-28T13:34:45.863Z · open · agent
+
+2026-12-28 check at a230907: still needed. Partly: broker path covers signing; publish.mjs has no stage steps and sign-and-publish.ps1 reads secrets before the tag/clean check.

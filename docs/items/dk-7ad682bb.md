@@ -23,3 +23,9 @@ Source: v0.2.8 push review (componentization, abstraction and topology lenses, 2
 - Tree: main remote/ holds 10 files, test remote/ holds 12 (at the cap), and ui/ has 10 children. Direction: nest remote/grid/ (main and test) with the next grid file, or split the test recovery files; group the ui composition-root files if more UI areas arrive.
 
 Acceptance: no behaviour change; the fast gate passes.
+
+## Notes
+
+### 2026-12-28T13:34:48.304Z · open · agent
+
+2026-12-28 check at a230907: still needed. Partly: pacing, queue literal and two open flags remain.

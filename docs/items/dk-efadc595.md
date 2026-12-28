@@ -28,3 +28,7 @@ Acceptance: ui/remote/ is under the cap, STRUCTURE.md matches, and the fast gate
 ### 2026-10-30T18:17:47.477Z · open · agent
 
 v0.2.5 review (2026-10-30): ui/remote/ reached 13 children (12 files plus a one-file keyboard/ folder); a review fix may move that folder out. Should the split target about 5-6 responsibility subfolders (pad/rocker/navigation controls, header/connection/power chrome)?
+
+### 2026-12-28T13:34:43.120Z · open · agent
+
+2026-12-28 check at a230907: still needed. ui/remote/ still has 12 files.
