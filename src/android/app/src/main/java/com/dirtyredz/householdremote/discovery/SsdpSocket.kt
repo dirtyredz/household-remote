@@ -8,7 +8,6 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.MulticastSocket
-import java.net.NetworkInterface
 import java.net.SocketTimeoutException
 
 data class SsdpReply(val ip: String, val text: String)
@@ -52,7 +51,7 @@ class AndroidSsdpSocket(wifi: WifiRoute?) : SsdpSocket {
             throw error
         }
         try {
-            opened.networkInterface = NetworkInterface.getByName(wifi.interfaceName)
+            wifi.networkInterface?.let { opened.networkInterface = it }
         } catch (_: Exception) {
             // The Wi-Fi bind already routes it; the interface pin is best effort.
         }

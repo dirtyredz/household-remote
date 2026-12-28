@@ -18,8 +18,8 @@ class FakeWifi(override val sockets: SocketFactory) : WifiRoute {
 
     @Volatile var bound: DatagramSocket? = null
         private set
-    override val interfaceName: String =
-        NetworkInterface.getByInetAddress(InetAddress.getByName("127.0.0.1")).name
+    override val networkInterface: NetworkInterface =
+        NetworkInterface.getByInetAddress(InetAddress.getByName("127.0.0.1"))
 
     override fun bind(socket: DatagramSocket) {
         bound = socket

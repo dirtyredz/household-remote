@@ -5,13 +5,15 @@ import java.io.IOException
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.NetworkInterface
 import java.net.Proxy
 import java.net.Socket
 import javax.net.SocketFactory
 
 /** The phone's Wi-Fi network as LAN sockets use it: everything opened through it leaves over Wi-Fi. */
 interface WifiRoute {
-    val interfaceName: String?
+    /** The Wi-Fi interface, or null when the platform names none. */
+    val networkInterface: NetworkInterface?
     val sockets: SocketFactory
     fun bind(socket: DatagramSocket)
 }
@@ -90,7 +92,8 @@ private object NoWifiSockets : SocketFactory() {
 /** The current [phoneWifiNetwork] as a route, or null without one. Resolve it for each use. */
 fun ConnectivityManager.phoneWifiRoute(): WifiRoute? = phoneWifiNetwork()?.let { network ->
     object : WifiRoute {
-        override val interfaceName get() = getLinkProperties(network)?.interfaceName
+        override val networkInterface
+            get() = getLinkProperties(network)?.interfaceName?.let(NetworkInterface::getByName)
         override val sockets get() = directSockets(network::bindSocket)
         override fun bind(socket: DatagramSocket) = network.bindSocket(socket)
     }

@@ -4,6 +4,9 @@ import com.dirtyredz.householdremote.inventory.HouseholdImport
 import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.network.NoWifiException
 import com.dirtyredz.householdremote.network.WifiRoute
+import com.dirtyredz.householdremote.network.requirePrivateLan
+import com.dirtyredz.householdremote.network.shutdown
+import com.dirtyredz.householdremote.network.tvInfoHttpBuilder
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineStart
@@ -17,7 +20,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.ConnectionPool
-import okhttp3.OkHttpClient
 import okhttp3.Request
 
 interface TvProbe : AutoCloseable {
@@ -28,17 +30,15 @@ interface TvProbe : AutoCloseable {
 /** Reads a TV's information over the Wi-Fi network [wifi] resolves for each call, never the default network. */
 class TvInfoClient(private val wifi: () -> WifiRoute?) : TvProbe {
     // Nothing is kept alive: a pooled connection could belong to a previously resolved network.
-    private val client = OkHttpClient.Builder().callTimeout(3, TimeUnit.SECONDS)
+    private val client = tvInfoHttpBuilder()
         .connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
-        .followRedirects(false).retryOnConnectionFailure(false).build()
+        .build()
 
     override suspend fun probe(ip: String): Tv = probe(ip, 8001, false)
 
     suspend fun probe(ip: String, port: Int, testLoopback: Boolean): Tv =
         withContext(Dispatchers.IO) {
-            require(HouseholdImport.privateIp(ip) || (testLoopback && ip == "127.0.0.1")) {
-                "Use a private LAN IPv4 address"
-            }
+            requirePrivateLan(ip, testLoopback)
             val route = wifi() ?: throw NoWifiException()
             val call = client.newBuilder().socketFactory(route.sockets).build().newCall(
                 Request.Builder().url("http://$ip:$port/api/v2/").build()
@@ -82,8 +82,5 @@ class TvInfoClient(private val wifi: () -> WifiRoute?) : TvProbe {
                 canceller.cancel()
             }
         }
-    override fun close() {
-        client.dispatcher.executorService.shutdown()
-        client.connectionPool.evictAll()
-    }
+    override fun close() = client.shutdown()
 }

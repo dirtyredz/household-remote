@@ -1,5 +1,7 @@
 package com.dirtyredz.householdremote.apps
 
+import com.dirtyredz.householdremote.network.shutdown
+import com.dirtyredz.householdremote.network.tvInfoHttpBuilder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -17,7 +19,7 @@ interface AppLauncher : AutoCloseable {
 class RestAppLauncher(
     private val port: Int = 8001,
     private val allowLoopback: Boolean = false,
-    private val client: OkHttpClient = appRestClient()
+    private val client: OkHttpClient = tvInfoHttpBuilder().build()
 ) : AppLauncher {
     /** A non-2xx reply or I/O failure returns false so the controller can use its fallback. */
     override suspend fun launch(ip: String, app: TvApp): Boolean = withContext(Dispatchers.IO) {
@@ -35,5 +37,5 @@ class RestAppLauncher(
         }
     }
 
-    override fun close() = client.closeAppRestClient()
+    override fun close() = client.shutdown()
 }
