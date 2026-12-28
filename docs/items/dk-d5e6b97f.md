@@ -30,3 +30,7 @@ v0.2.7 signing, 2026-10-30: four attempts timed out on the second (password) app
 ### 2026-12-28T13:34:45.863Z · open · agent
 
 2026-12-28 check at a230907: still needed. Partly: broker path covers signing; publish.mjs has no stage steps and sign-and-publish.ps1 reads secrets before the tag/clean check.
+
+### 2026-12-28T13:52:43.892Z · open · agent
+
+0.2.15 S4 (branch work/0215-s4-release-script): done - attended script checks local tag/HEAD/clean tree (naming dirty files) before any 1Password read; failed password read reports a possible approval timeout; SDK defaults to LOCALAPPDATA; publish.mjs logs each stage; one stubbed test. Left - the unexplained silent stop (cause unknown, no cure claimed). Not exercised against real 1Password or publication.
