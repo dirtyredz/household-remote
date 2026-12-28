@@ -13,7 +13,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
 
-class PairedPeer(val tv: Tv) : Credentials, TvTransport {
+class PairedPeer(val tv: Tv) :
+    Credentials,
+    TvTransport {
     val attempts = Channel<TransportEvents>(Channel.UNLIMITED)
     val hosts = mutableListOf<String>()
     private var saved = Credential("saved", "pin")
