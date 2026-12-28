@@ -15,6 +15,8 @@ The lead's decision after the trim (2026-12-28); it overrides the text below whe
 
 S4 Diagnosis: none (both defects are read directly in `scripts/release/sign-and-publish.ps1` around line 20 and in its check order against `publish.mjs:21-24`; the silent stop is excluded). S4 Validation: the validator runs the wrong-HEAD and failing-read cases with stub commands, baseline on 32f67d3; target: zero secret reads on wrong HEAD, plain message and nonzero exit on a failing read.
 
+S4 Baseline (32f67d3, 2026-12-28): wrong HEAD made 2 secret reads before failing; a failing password read ended in "You cannot call a method on a null-valued expression". Harness: `.tmp/s4-validator/measure.ps1` in the `0215-s4-baseline` worktree.
+
 ## Owner asks (verbatim)
 
 | # | Owner's words (verbatim, with source) | Slice | Real-data acceptance check | Status |
