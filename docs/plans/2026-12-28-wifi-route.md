@@ -4,7 +4,7 @@
 
 | Ask | Covered by |
 |---|---|
-| Earlier stuck "No Wi-Fi" report on a real phone (relayed by Skippy; exact words not in the repo) | Not claimed fixed. The diagnosis ties the emulator "No Wi-Fi" screens to emulator network loss. Real-phone check stays open on dk-db3a4c8e. |
+| Earlier stuck "No Wi-Fi" report (brief said real phone; Skippy: unverified, no owner words exist) | Not claimed. 0.2.17 claims only dk-d2ce7989; dk-db3a4c8e stays open, unconfirmed on a real phone. |
 
 ## Plan
 

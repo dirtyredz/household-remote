@@ -21,3 +21,7 @@ Seen 2026-12-28 on the Folkvangr fake-TV emulator at 6fcecb5, not in two runs of
 ### 2026-12-28T17:38:14.683Z · open · agent
 
 2026-12-28: reproduced as emulator network loss; attribution of the original two incidents unproven. See docs/handoffs/2026-12-28-wifi-route.md.
+
+### 2026-12-28T17:39:59.018Z · open · owner
+
+2026-12-28: not confirmed on a real phone. The only sightings are emulator runs; a 'real phone' report relayed in a brief had no source (Skippy confirms it was unverified). 0.2.17 does not claim to fix this.
