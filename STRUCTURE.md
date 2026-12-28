@@ -10,7 +10,7 @@
 |-- docs/                   living maps, verification, plans, research notes, and Docket items
 |-- scripts/                owner, release, validation cleanup and CI runner entry points
 |-- src/
-|   |-- android/            app build, resources, release engines, and icon source
+|   |-- android/            app build, resources, release engines, and shared palette and icon sources
 |   |   `-- app/src/main/java/com/dirtyredz/householdremote/
 |   |       |-- apps/
 |   |       |-- discovery/
@@ -44,10 +44,11 @@
 - `src/android/app/src/main/java/com/dirtyredz/householdremote/ui/setup/`: TV management sheet, JSON import and pairing dialogs; the manual Keyboard button stays with its navigation row in `ui/remote/NavigationActions.kt`.
 - `src/android/app/src/main/java/com/dirtyredz/householdremote/ui/typing/`: `LiveTyping` owns the invisible focused field and its IME-visibility latch; `TypingInput` owns each keyboard generation's draft, routes no-IME edits to `remote/grid/GridTyping`, and routes TV-IME edits to full-string snapshots; `TypingLayout` (Shared or Jellyfin, with its persisted `TypingLayoutSettings`) picks the TV grid, set by app buttons or Settings. There is no visible strip, dialog or submit.
 - `src/android/app/src/main/java/com/dirtyredz/householdremote/ui/settings/`: overflow quick-actions sheet, full-screen settings (including the `TypingLayoutControl` keyboard-layout choice), manual updates (`UpdateControl` renders; its control-scoped `UpdateViewModel` owns the updater, artifact, verified file and busy state), and `TvMessagesScreen` with clipboard export of sanitized session messages.
-- `src/android/app/src/main/java/com/dirtyredz/householdremote/ui/theme/`: Material 3 black/hot-pink theme; RemoteTokens owns control surfaces, outlines, disabled colours and the D-pad-centred radial background brush. RemotePalette.kt is generated from icons/palette.json.
+- `src/android/app/src/main/java/com/dirtyredz/householdremote/ui/theme/`: Material 3 black/hot-pink theme; `RemoteColorScheme.kt` maps Material roles. Controls use generated `RemotePalette` colours directly. `RemoteTokens.kt` owns borders, ring state and the D-pad-centred radial background brush.
 - `src/android/app/src/test/`: offline JVM and fake-server tests mirror production packages, including `remote/input/` and `remote/grid/`. Mixed app-launch and recovery tests stay in `remote/`. `discovery/FakeLan` puts fake TVs on loopback behind the production UDP and TCP sockets.
 - `src/android/app/src/androidTest/`: Compose UI instrumentation tests that mount pure composables with fake state; never the ViewModel, updater or a TV.
-- `src/android/icons/`: heart/arrows source SVG, single palette.json colour source, and deterministic generator/check for adaptive/monochrome vectors, Android colour resources and the Compose palette.
+- `src/android/palette/palette.json`: shared colour source for Compose, Android backgrounds and launcher artwork.
+- `src/android/icons/`: heart/arrows source SVG and deterministic generator/check for adaptive and monochrome vectors, `icon_background`, `remote_background` and `ui/theme/RemotePalette.kt`.
 - `src/android/releases/`: `.mjs` engines for unsigned staging, provenance, signing, manifest construction, and draft publication.
 - `src/household/`: explicit manifest export, private-data guard and offline tests. Real input is ignored `config/household.local.json`; exports stay under `.tmp/`.
 - `scripts/release/`: attended `.ps1` entry points for provisioning, signing/publication, and disposable smoke; the implementation engines live in `src/android/releases/`.

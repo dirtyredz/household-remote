@@ -16,7 +16,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.dirtyredz.householdremote.R
 import com.dirtyredz.householdremote.ui.remote.controls.RemoteButton
-import com.dirtyredz.householdremote.ui.theme.RemotePowerPink
+import com.dirtyredz.householdremote.ui.theme.RemotePalette
 
 /** The power button's diameter, above the 48 dp floor. */
 val PowerButtonSize = 56.dp
@@ -43,9 +43,9 @@ fun PowerControl(power: PowerPresentation, onToggle: () -> Unit, modifier: Modif
         enabled = power.enabled,
         shape = CircleShape,
         color = if (power.enabled) {
-            RemotePowerPink
+            RemotePalette.power
         } else {
-            RemotePowerPink.copy(alpha = 0.38f)
+            RemotePalette.power.copy(alpha = 0.38f)
         },
         border = null,
         minSize = PowerButtonSize,

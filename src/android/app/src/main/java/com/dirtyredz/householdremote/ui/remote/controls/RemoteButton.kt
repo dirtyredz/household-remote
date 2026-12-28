@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.dirtyredz.householdremote.ui.theme.RemotePalette
 import com.dirtyredz.householdremote.ui.theme.RemoteTokens
 
 /** Primary target size; never below Android's 48 dp minimum. */
@@ -45,7 +46,7 @@ fun RemoteButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     shape: Shape = MaterialTheme.shapes.medium,
-    color: Color = RemoteTokens.surface,
+    color: Color = RemotePalette.control,
     minSize: Dp = RemoteTarget,
     tag: String? = null,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
@@ -61,7 +62,7 @@ fun RemoteButton(
         enabled = enabled,
         shape = shape,
         color = color,
-        contentColor = if (enabled) contentColor else RemoteTokens.disabledContent,
+        contentColor = if (enabled) contentColor else RemotePalette.disabled,
         border = border,
         modifier = modifier
             .defaultMinSize(minSize, minSize)
@@ -84,7 +85,7 @@ fun RemoteIconButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     shape: Shape = MaterialTheme.shapes.medium,
-    color: Color = RemoteTokens.surface,
+    color: Color = RemotePalette.control,
     tag: String? = null,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     border: BorderStroke? = RemoteTokens.controlBorder(enabled)

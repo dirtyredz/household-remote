@@ -17,19 +17,12 @@ import androidx.compose.ui.unit.dp
 
 /** Opaque controls keep the rose glow behind the remote, never inside its keys. */
 object RemoteTokens {
-    val surface = RemotePalette.control
-    val rockerSurface = RemotePalette.surface
-    val ringSurface = RemotePalette.surface
-    val content = RemotePalette.text
-    val disabledContent = RemotePalette.disabled
-    val disabledHeart = RemotePalette.disabledSurface
-    val accent = RemotePalette.accent
-    private val outline = accent.copy(alpha = 0.28f)
+    private val outline = RemotePalette.accent.copy(alpha = 0.28f)
     private val disabledOutline = RemotePalette.disabled.copy(alpha = 0.3f)
 
     fun controlBorder(enabled: Boolean) =
         BorderStroke(1.dp, if (enabled) outline else disabledOutline)
-    fun ring(enabled: Boolean) = if (enabled) accent else RemotePalette.disabled
+    fun ring(enabled: Boolean) = if (enabled) RemotePalette.accent else RemotePalette.disabled
 }
 
 /** The measured D-pad centre anchors the glow in both compact and tall layouts. */

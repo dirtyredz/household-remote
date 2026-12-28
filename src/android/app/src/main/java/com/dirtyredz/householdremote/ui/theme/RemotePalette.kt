@@ -1,4 +1,4 @@
-// Generated from icons/palette.json; do not edit.
+// Generated from palette/palette.json; do not edit.
 package com.dirtyredz.householdremote.ui.theme
 
 import androidx.compose.ui.graphics.Color

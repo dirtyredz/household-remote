@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import com.dirtyredz.householdremote.R
+import com.dirtyredz.householdremote.ui.theme.RemotePalette
 import com.dirtyredz.householdremote.ui.theme.RemoteTokens
 
 /** Smallest pad: 48 dp arrows above and below a 54 dp OK. Below this the floor holds. */
@@ -46,7 +47,7 @@ fun DirectionPad(enabled: Boolean, onKey: (String) -> Unit, modifier: Modifier =
             Modifier
                 .size(side)
                 .background(
-                    RemoteTokens.ringSurface,
+                    RemotePalette.surface,
                     CircleShape
                 )
                 .border(1.dp, RemoteTokens.ring(enabled), CircleShape)
@@ -105,7 +106,7 @@ fun DirectionPad(enabled: Boolean, onKey: (String) -> Unit, modifier: Modifier =
                         if (enabled) {
                             MaterialTheme.colorScheme.primary
                         } else {
-                            RemoteTokens.disabledHeart
+                            RemotePalette.disabledSurface
                         },
                         HeartShape
                     )
@@ -133,7 +134,7 @@ private fun DirectionKey(
         shape = CircleShape,
         color = Color.Transparent,
         border = null,
-        contentColor = RemoteTokens.accent,
+        contentColor = RemotePalette.accent,
         tag = "key_$key",
         modifier = modifier
     )

@@ -14,6 +14,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.dirtyredz.householdremote.ui.theme.RemotePalette
 import com.dirtyredz.householdremote.ui.theme.RemoteTokens
 
 /** One rocker key: icon, spoken description and the key it sends. */
@@ -36,7 +37,7 @@ fun RemoteRocker(
 ) {
     val background =
         modifier.background(
-            RemoteTokens.rockerSurface,
+            RemotePalette.surface,
             MaterialTheme.shapes.large
         ).border(RemoteTokens.controlBorder(enabled), MaterialTheme.shapes.large)
     if (horizontal) {
