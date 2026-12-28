@@ -52,13 +52,13 @@ class PowerController(
      * One power activation. Inert while an operation runs or inside the short duplicate
      * guard, so a double tap cannot immediately reverse the action. Returns whether it started.
      */
-    fun toggle(tv: Tv, connected: Boolean): Boolean {
+    fun toggle(tv: Tv, ready: Boolean): Boolean {
         if (!state.idle) return false
         val now = clock.nowMillis()
         if (lastActivation?.let { now - it < guardMs } == true) return false
         lastActivation = now
         val epoch = ++generation
-        when (state.intent(connected)) {
+        when (state.intent(ready)) {
             PowerIntent.Standby -> standby()
             PowerIntent.Wake -> wake(tv, epoch)
         }

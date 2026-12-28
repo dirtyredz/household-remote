@@ -51,7 +51,7 @@ fun RemoteScreen(state: RemoteState, callbacks: RemoteCallbacks, modifier: Modif
     val selected = state.selected != null
     // Ordinary keys stay live while reconnecting so one fresh key can wait; app buttons do not.
     val keys = state.keysEnabled
-    val power = powerPresentation(selected, state.connection.state, state.power, state.onWifi)
+    val power = powerPresentation(selected, state.ready, state.power, state.onWifi)
     BoxWithConstraints(
         modifier
             .fillMaxSize()

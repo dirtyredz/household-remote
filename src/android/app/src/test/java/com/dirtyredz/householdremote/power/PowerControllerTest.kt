@@ -82,7 +82,7 @@ class PowerControllerTest {
 
     @Test fun connectedSessionSelectsOneStandby() = runTest {
         val h = harness()
-        assertTrue(h.controller.toggle(living, connected = true))
+        assertTrue(h.controller.toggle(living, ready = true))
         runCurrent()
         assertEquals(1, h.link.standbys)
         assertTrue(h.wake.woken.isEmpty())
@@ -93,7 +93,7 @@ class PowerControllerTest {
     @Test fun rejectedStandbyReportsFailureWithoutRetry() = runTest {
         val h = harness()
         h.link.standbyAccepted = false
-        h.controller.toggle(living, connected = true)
+        h.controller.toggle(living, ready = true)
         runCurrent()
         assertEquals(1, h.link.standbys)
         assertFalse(h.controller.state.standbySent)
@@ -102,7 +102,7 @@ class PowerControllerTest {
 
     @Test fun unavailableSessionWakesOnceThenConnectsThroughSessionOutcome() = runTest {
         val h = harness()
-        h.controller.toggle(living, connected = false)
+        h.controller.toggle(living, ready = false)
         runCurrent()
         assertEquals(listOf(living.mac), h.wake.woken)
         assertEquals(1, h.link.disconnects)
@@ -117,7 +117,7 @@ class PowerControllerTest {
     @Test fun readinessTimeoutReportsWakeSettings() = runTest {
         val h = harness()
         h.probe.online = false
-        h.controller.toggle(living, connected = false)
+        h.controller.toggle(living, ready = false)
         runCurrent()
         assertEquals(PowerController.NOT_READY, h.controller.state.error)
         assertTrue(h.controller.state.idle)
@@ -128,7 +128,7 @@ class PowerControllerTest {
     @Test fun wakeErrorIsShownAndNothingRetries() = runTest {
         val h = harness()
         h.wake.failure = IllegalStateException("Wake requires active Wi-Fi")
-        h.controller.toggle(living, connected = false)
+        h.controller.toggle(living, ready = false)
         runCurrent()
         assertEquals("Wake requires active Wi-Fi", h.controller.state.error)
         assertEquals(1, h.wake.woken.size)
@@ -137,7 +137,7 @@ class PowerControllerTest {
 
     @Test fun readinessFollowedByConnectionFailureIsExplained() = runTest {
         val h = harness()
-        h.controller.toggle(living, connected = false)
+        h.controller.toggle(living, ready = false)
         runCurrent()
         h.controller.onConnection(ConnectionStatus.offline("Pair while watching this TV"))
         assertEquals(PowerController.CONNECT_FAILED, h.controller.state.error)
@@ -146,7 +146,7 @@ class PowerControllerTest {
 
     @Test fun wokenTvMayNeedRecoveryAttemptsButExhaustionIsExplained() = runTest {
         val h = harness()
-        h.controller.toggle(living, connected = false)
+        h.controller.toggle(living, ready = false)
         runCurrent()
         h.controller.onConnection(ConnectionStatus(ConnectionState.Reconnecting, "Reconnecting…"))
         assertEquals(PowerPhase.Connecting, h.controller.state.phase)
@@ -158,7 +158,7 @@ class PowerControllerTest {
     @Test fun backgroundedRouteEndsConnectingWithoutError() = runTest {
         val h = harness()
         h.link.connectAllowed = false
-        h.controller.toggle(living, connected = false)
+        h.controller.toggle(living, ready = false)
         runCurrent()
         assertEquals(PowerState(), h.controller.state)
     }
@@ -166,7 +166,7 @@ class PowerControllerTest {
     @Test fun duplicateActivationsAreInert() = runTest {
         val h = harness()
         h.wake.gate = CompletableDeferred()
-        assertTrue(h.controller.toggle(living, connected = false))
+        assertTrue(h.controller.toggle(living, ready = false))
         runCurrent()
         assertFalse("busy power work ignores presses", h.controller.toggle(living, false))
         h.wake.gate!!.complete(Unit)
@@ -174,12 +174,12 @@ class PowerControllerTest {
         h.controller.onConnection(ConnectionStatus(ConnectionState.Connected, "Connected"))
         assertTrue(h.controller.state.idle)
         val guarded = Harness(backgroundScope)
-        assertTrue(guarded.controller.toggle(living, connected = true))
+        assertTrue(guarded.controller.toggle(living, ready = true))
         assertFalse("double tap cannot reverse", guarded.controller.toggle(living, true))
         assertEquals(1, guarded.link.standbys)
         assertTrue(guarded.wake.woken.isEmpty())
         guarded.clock.now += PowerController.DUPLICATE_GUARD_MS
-        assertTrue(guarded.controller.toggle(living, connected = true))
+        assertTrue(guarded.controller.toggle(living, ready = true))
         runCurrent()
         assertEquals("standby sent selects wake next", listOf(living.mac), guarded.wake.woken)
     }
@@ -187,13 +187,13 @@ class PowerControllerTest {
     @Test fun selectionOrBackgroundCancelsWakeAndStaleWorkCannotReconnect() = runTest {
         val h = harness()
         h.wake.gate = CompletableDeferred()
-        h.controller.toggle(living, connected = false)
+        h.controller.toggle(living, ready = false)
         runCurrent()
         assertEquals(PowerPhase.Waking, h.controller.state.phase)
         h.controller.reset()
         assertEquals(PowerState(), h.controller.state)
         h.wake.gate = null
-        h.controller.toggle(bedroom, connected = false)
+        h.controller.toggle(bedroom, ready = false)
         runCurrent()
         assertEquals(listOf(bedroom), h.link.connects)
         assertEquals(listOf(living.mac, bedroom.mac), h.wake.woken)
@@ -201,7 +201,7 @@ class PowerControllerTest {
 
     @Test fun resetClearsRequestedOffIntent() = runTest {
         val h = harness()
-        h.controller.toggle(living, connected = true)
+        h.controller.toggle(living, ready = true)
         assertTrue(h.controller.state.standbySent)
         h.controller.reset()
         assertFalse(h.controller.state.standbySent)
@@ -212,14 +212,14 @@ class PowerControllerTest {
     @Test fun unrelatedStatusUpdatesCannotClearPowerErrors() = runTest {
         val h = harness()
         h.probe.online = false
-        h.controller.toggle(living, connected = false)
+        h.controller.toggle(living, ready = false)
         runCurrent()
         h.controller.onConnection(ConnectionStatus(ConnectionState.Connected, "Connected"))
         h.controller.onConnection(ConnectionStatus.offline("Disconnected"))
         assertEquals(PowerController.NOT_READY, h.controller.state.error)
         h.clock.now += PowerController.DUPLICATE_GUARD_MS
         h.probe.online = true
-        h.controller.toggle(living, connected = false)
+        h.controller.toggle(living, ready = false)
         runCurrent()
         assertNull("a fresh press clears the old error", h.controller.state.error)
     }

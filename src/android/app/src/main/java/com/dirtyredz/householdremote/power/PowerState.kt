@@ -19,6 +19,6 @@ data class PowerState(
     val idle: Boolean get() = phase == PowerPhase.Idle
 
     /** A usable session is inferred to mean "on"; anything else means "off or unreachable". */
-    fun intent(connected: Boolean): PowerIntent =
-        if (connected && !standbySent) PowerIntent.Standby else PowerIntent.Wake
+    fun intent(ready: Boolean): PowerIntent =
+        if (ready && !standbySent) PowerIntent.Standby else PowerIntent.Wake
 }
