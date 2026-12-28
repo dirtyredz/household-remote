@@ -21,7 +21,7 @@ data class PowerPresentation(val label: PowerLabel, val status: PowerStatus, val
 
 fun powerPresentation(
     hasSelection: Boolean,
-    connection: ConnectionState,
+    ready: Boolean,
     power: PowerState,
     onWifi: Boolean
 ): PowerPresentation {
@@ -49,7 +49,6 @@ fun powerPresentation(
             enabled = false
         )
     }
-    val connected = connection == ConnectionState.Connected
     return when {
         power.standbySent -> PowerPresentation(
             PowerLabel.TurnOn,
@@ -57,7 +56,7 @@ fun powerPresentation(
             enabled = true
         )
 
-        power.intent(connected) == PowerIntent.Standby -> PowerPresentation(
+        power.intent(ready) == PowerIntent.Standby -> PowerPresentation(
             PowerLabel.TurnOff,
             PowerStatus.OnConnected,
             enabled = true

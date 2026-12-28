@@ -52,12 +52,15 @@ class StandbyDispatchTest {
             true
         }, {})
         dispatcher.start()
-        assertTrue(dispatcher.launch(TvApp.Netflix))
+        assertTrue(dispatcher.launch(TvApp.Netflix.appId, TvApp.Netflix.launchType))
         assertTrue(dispatcher.standby())
         advanceTimeBy(5_000)
         runCurrent()
         assertEquals("power outranks a launch not yet sent", listOf(power), sent)
-        assertFalse("no launch until a new session", dispatcher.launch(TvApp.Netflix))
+        assertFalse(
+            "no launch until a new session",
+            dispatcher.launch(TvApp.Netflix.appId, TvApp.Netflix.launchType)
+        )
     }
 
     @Test fun rejectedSendIsReportedWithoutRetry() = runTest {

@@ -2,8 +2,8 @@
 id: dk-5e3bbdc0
 type: task
 created: 2026-10-28
-status: todo
-since: 2026-10-28
+status: done
+since: 2026-12-28
 area: remote
 priority: P2
 rank: zw

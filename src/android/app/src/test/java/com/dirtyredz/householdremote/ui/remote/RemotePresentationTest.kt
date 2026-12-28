@@ -4,6 +4,7 @@ import androidx.compose.ui.unit.dp
 import com.dirtyredz.householdremote.power.PowerPhase
 import com.dirtyredz.householdremote.power.PowerState
 import com.dirtyredz.householdremote.remote.ConnectionState
+import com.dirtyredz.householdremote.remote.ConnectionStatus
 import com.dirtyredz.householdremote.ui.remote.controls.DirectionPadMax
 import com.dirtyredz.householdremote.ui.remote.controls.DirectionPadMin
 import com.dirtyredz.householdremote.ui.remote.controls.directionPadSide
@@ -14,12 +15,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RemotePresentationTest {
+    private fun ready(state: ConnectionState) = ConnectionStatus(state, "").ready
+
     @Test fun powerTableStates() {
         fun p(
             connection: ConnectionState = ConnectionState.Offline,
             power: PowerState = PowerState(),
             selected: Boolean = true
-        ) = powerPresentation(selected, connection, power, onWifi = true)
+        ) = powerPresentation(selected, ready(connection), power, onWifi = true)
 
         assertEquals(
             PowerPresentation(
@@ -82,34 +85,34 @@ class RemotePresentationTest {
 
     @Test fun recoveringSessionIsNeverShownAsOn() {
         for (state in listOf(ConnectionState.Reconnecting, ConnectionState.Unavailable)) {
-            val power = powerPresentation(true, state, PowerState(), onWifi = true)
+            val power = powerPresentation(true, ready(state), PowerState(), onWifi = true)
             assertEquals(PowerLabel.TurnOn, power.label)
             assertEquals(PowerStatus.OffOrUnreachable, power.status)
         }
     }
 
     @Test fun turnOnWithoutWifiShowsTheHintAndCannotBePressed() {
-        val idle = powerPresentation(true, ConnectionState.Unavailable, PowerState(), false)
+        val idle = powerPresentation(true, false, PowerState(), false)
         assertEquals(PowerLabel.TurnOn, idle.label)
         assertEquals(PowerStatus.NotOnWifi, idle.status)
         assertFalse(idle.enabled)
         val afterStandby = powerPresentation(
             true,
-            ConnectionState.Offline,
+            false,
             PowerState(standbySent = true),
             onWifi = false
         )
         assertEquals(PowerStatus.NotOnWifi, afterStandby.status)
         val waking = powerPresentation(
             true,
-            ConnectionState.Offline,
+            false,
             PowerState(phase = PowerPhase.Waking),
             onWifi = false
         )
         assertFalse("work already running keeps power disabled", waking.enabled)
         assertEquals(
             PowerStatus.SelectTv,
-            powerPresentation(false, ConnectionState.Offline, PowerState(), false).status
+            powerPresentation(false, false, PowerState(), false).status
         )
     }
 
