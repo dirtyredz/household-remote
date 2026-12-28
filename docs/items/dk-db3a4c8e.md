@@ -16,6 +16,8 @@ relates: []
 
 Seen 2026-12-28 on the Folkvangr fake-TV emulator at 6fcecb5, not in two runs of v0.2.14 (a230907); cause unknown. Run e2e-run1 (harness log run-1798468055149): screen stayed 'No Wi-Fi' after Wi-Fi off/on although the emulator reported Wi-Fi enabled. Run 6fcecb5-1 of the comparison (run-1798469809196): 'Phone not on Wi-Fi' from the first Add TV while Wi-Fi was reported enabled. Logs: .tmp/plan-0215/emulator/validation-logs/hr-0215-s5/. Check: on a real phone turn Wi-Fi off and on with the app open, and after switching apps; it should leave 'No Wi-Fi' and reconnect.
 
+What's left: unconfirmed on a real phone; turn Wi-Fi off and on there. 0.2.17 does not claim to fix it.
+
 ## Notes
 
 ### 2026-12-28T17:38:14.683Z · open · agent
