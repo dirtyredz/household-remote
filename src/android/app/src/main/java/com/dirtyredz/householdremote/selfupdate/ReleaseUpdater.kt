@@ -6,7 +6,7 @@ import java.io.File
 
 interface UpdateOperations {
     suspend fun check(): UpdateArtifact
-    suspend fun download(artifact: UpdateArtifact): File
+    suspend fun download(artifact: UpdateArtifact, onProgress: (Long) -> Unit): File
     fun install(file: File): Boolean
     fun close()
 }
@@ -27,14 +27,14 @@ class ReleaseUpdater(private val context: Context) : UpdateOperations {
         )
     }
 
-    override suspend fun download(artifact: UpdateArtifact): File {
+    override suspend fun download(artifact: UpdateArtifact, onProgress: (Long) -> Unit): File {
         UpdateContract.validate(
             artifact,
             BuildConfig.FLAVOR,
             context.packageName,
             BuildConfig.VERSION_CODE.toLong()
         )
-        val file = downloader.download(artifact)
+        val file = downloader.download(artifact, onProgress)
         try {
             val installed = inspector.installed()
             val archive = inspector.archive(file)
