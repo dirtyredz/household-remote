@@ -22,3 +22,5 @@
 - **Method:** repeat "run five" of `.tmp/diag-wifi/wifi/diagnosis.md` on Folkvangr (`-gpu host`): connect, `svc wifi disable`, `svc wifi enable`, sample the guest's sockets until Connected and for 40 s more. 3 trials per build, same method for both.
 - **Target:** 0 non-`wlan0` connections in all 3 trials, and Connected within 60 s with no key replay.
 - **Baseline:** pre-change SHA `b62cd5f` (app code identical to `v0.2.16`); expected at least one cellular connection in at least one trial. No cellular connection on the baseline means INCONCLUSIVE.
+
+Recorded: `b62cd5f`, median 1, min-max 1-1 cellular connections (3/3 trials), report `.tmp/validate-wifi/report.md`.
