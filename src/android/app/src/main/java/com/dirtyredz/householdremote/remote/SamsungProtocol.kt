@@ -1,6 +1,5 @@
 package com.dirtyredz.householdremote.remote
 
-import com.dirtyredz.householdremote.apps.TvApp
 import java.util.Base64
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -14,6 +13,10 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 object SamsungProtocol {
     const val APPROVAL_MS = 90_000L
+
+    /** The `action_type` values `ed.apps.launch` accepts. */
+    const val DEEP_LINK = "DEEP_LINK"
+    const val NATIVE_LAUNCH = "NATIVE_LAUNCH"
     val keys =
         setOf(
             "KEY_POWER", "KEY_HOME", "KEY_MENU", "KEY_SOURCE",
@@ -71,7 +74,7 @@ object SamsungProtocol {
      */
     fun launch(appId: String, actionType: String): String {
         require(appId.isNotEmpty() && appId.all { it.isLetterOrDigit() || it == '.' })
-        require(actionType == TvApp.DEEP_LINK || actionType == TvApp.NATIVE_LAUNCH)
+        require(actionType == DEEP_LINK || actionType == NATIVE_LAUNCH)
         return buildJsonObject {
             put("method", "ms.channel.emit")
             put(

@@ -1,6 +1,5 @@
 package com.dirtyredz.householdremote.remote
 
-import com.dirtyredz.householdremote.apps.TvApp
 import com.dirtyredz.householdremote.remote.grid.GridPress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -69,11 +68,11 @@ class KeyDispatcher(
     fun tap(key: String): Boolean = enqueue(InputEntry.Key(SamsungProtocol.key(key)))
 
     /**
-     * Queues one launch of [app] on the live session. Without one it is refused, not held:
+     * Queues one launch of [appId] on the live session. Without one it is refused, not held:
      * opening an app later, after the moment has passed, would surprise whoever pressed it.
      */
-    fun launch(app: TvApp): Boolean =
-        enqueue(InputEntry.Launch(SamsungProtocol.launch(app.appId, app.launchType)))
+    fun launch(appId: String, actionType: String): Boolean =
+        enqueue(InputEntry.Launch(SamsungProtocol.launch(appId, actionType)))
 
     fun grid(presses: List<GridPress>): Boolean {
         val queue = channel ?: return false

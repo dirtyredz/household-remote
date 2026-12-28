@@ -90,10 +90,10 @@ class AppLaunchTest {
 
     @Test fun launchRejectsMalformedIdsAndTypes() {
         assertThrows(IllegalArgumentException::class.java) {
-            SamsungProtocol.launch("", TvApp.DEEP_LINK)
+            SamsungProtocol.launch("", SamsungProtocol.DEEP_LINK)
         }
         assertThrows(IllegalArgumentException::class.java) {
-            SamsungProtocol.launch("\"},{\"x", TvApp.DEEP_LINK)
+            SamsungProtocol.launch("\"},{\"x", SamsungProtocol.DEEP_LINK)
         }
         assertThrows(IllegalArgumentException::class.java) {
             SamsungProtocol.launch("3201907018807", "OPEN")
@@ -104,12 +104,12 @@ class AppLaunchTest {
         val h = Harness(this)
         h.dispatcher.start()
         assertTrue(h.dispatcher.tap("KEY_HOME"))
-        assertTrue(h.dispatcher.launch(TvApp.Jellyfin))
+        assertTrue(h.dispatcher.launch(TvApp.Jellyfin.appId, TvApp.Jellyfin.launchType))
         runCurrent()
         assertEquals(
             listOf(
                 SamsungProtocol.key("KEY_HOME"),
-                SamsungProtocol.launch(TvApp.Jellyfin.appId, TvApp.DEEP_LINK)
+                SamsungProtocol.launch(TvApp.Jellyfin.appId, SamsungProtocol.DEEP_LINK)
             ),
             h.sent
         )
@@ -118,7 +118,7 @@ class AppLaunchTest {
 
     @Test fun launchWithoutASessionIsRefusedAndNeverHeld() = runTest {
         val h = Harness(this)
-        assertFalse(h.dispatcher.launch(TvApp.Netflix))
+        assertFalse(h.dispatcher.launch(TvApp.Netflix.appId, TvApp.Netflix.launchType))
         assertFalse("a refused launch leaves no held key", h.dispatcher.holding)
         h.dispatcher.start()
         advanceTimeBy(10_000)
@@ -130,15 +130,15 @@ class AppLaunchTest {
     @Test fun acceptedOrQueuedLaunchIsNeverReplayedAfterReconnect() = runTest {
         val h = Harness(this)
         h.dispatcher.start()
-        assertTrue(h.dispatcher.launch(TvApp.Netflix))
+        assertTrue(h.dispatcher.launch(TvApp.Netflix.appId, TvApp.Netflix.launchType))
         runCurrent()
-        assertTrue(h.dispatcher.launch(TvApp.Disney))
+        assertTrue(h.dispatcher.launch(TvApp.Disney.appId, TvApp.Disney.launchType))
         h.dispatcher.cancel() // the drop arrives before the second frame went out
         h.dispatcher.start()
         h.dispatcher.start()
         advanceTimeBy(10_000)
         runCurrent()
-        assertEquals(listOf(SamsungProtocol.launch(TvApp.Netflix.appId, TvApp.DEEP_LINK)), h.sent)
+        assertEquals(listOf(SamsungProtocol.launch(TvApp.Netflix.appId, SamsungProtocol.DEEP_LINK)), h.sent)
         h.dispatcher.cancel()
     }
 
@@ -149,7 +149,7 @@ class AppLaunchTest {
             false
         }, {})
         dispatcher.start()
-        assertTrue(dispatcher.launch(TvApp.Prime))
+        assertTrue(dispatcher.launch(TvApp.Prime.appId, TvApp.Prime.launchType))
         runCurrent()
         dispatcher.start()
         advanceTimeBy(10_000)

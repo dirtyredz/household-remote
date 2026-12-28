@@ -146,7 +146,7 @@ class RemoteViewModel(
             viewModelScope,
             appProbe,
             appLauncher,
-            dispatcher::launch,
+            { app -> dispatcher.launch(app.appId, app.launchType) },
             { tv -> state.value.selected?.mac == tv.mac },
             { foreground },
             { found -> updateState { it.copy(apps = found) } }
