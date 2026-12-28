@@ -17,7 +17,6 @@ import com.dirtyredz.householdremote.network.WifiMonitor
 import com.dirtyredz.householdremote.power.PowerController
 import com.dirtyredz.householdremote.power.PowerLink
 import com.dirtyredz.householdremote.power.PowerState
-import com.dirtyredz.householdremote.remote.ConnectionState
 import com.dirtyredz.householdremote.remote.ConnectionStatus
 import com.dirtyredz.householdremote.remote.GridPacing
 import com.dirtyredz.householdremote.remote.KeyDispatcher
@@ -84,7 +83,7 @@ class RemoteViewModel(
     val state = mutable.asStateFlow()
     private val dispatcher: KeyDispatcher
     private val session: RemoteSession
-    private val power: PowerController
+    private val binding: SessionBinding
     private val apps: AppController
     private val typing: TypingInput
     private var operation: Job? = null
@@ -112,31 +111,16 @@ class RemoteViewModel(
         mutable.value = next.discardKeyboardIntent(finish)
     }
 
+    private fun onConnection(status: ConnectionStatus) = binding.onConnection(status)
+
+    private fun onAttemptCancelled() = binding.onAttemptCancelled()
+
     init {
         session = sessionFactory(
             viewModelScope,
             credentials,
-            { status ->
-                val previous = mutable.value
-                val wasReady = previous.ready
-                updateState { it.copy(connection = status) }
-                when {
-                    // Only a new usable session starts input; a held fresh key goes out once.
-                    status.ready && !wasReady -> {
-                        dispatcher.start()
-                        mutable.value.selected?.let(apps::check)
-                    }
-
-                    status.state == ConnectionState.Offline -> dispatcher.discardPending()
-
-                    else -> Unit
-                }
-                power.onConnection(status)
-            },
-            {
-                dispatcher.cancel()
-                dismissKeyboard()
-            },
+            ::onConnection,
+            ::onAttemptCancelled,
             ::tvImeChanged,
             { tv, from ->
                 household.saveAddress(tv, from).also { refresh() }
@@ -167,24 +151,17 @@ class RemoteViewModel(
             { foreground },
             { found -> updateState { it.copy(apps = found) } }
         )
-        power = powerFactory(
+        binding = SessionBinding(
             viewModelScope,
-            object : PowerLink {
-                override fun disconnect() {
-                    session.disconnect()
-                }
-                override fun connect(tv: Tv): Boolean {
-                    if (!foreground || state.value.selected?.mac != tv.mac) return false
-                    session.connect(tv)
-                    return true
-                }
-                override fun standby(): Boolean {
-                    // Deliberate standby: the drop that follows is not recovered automatically.
-                    session.suppressRecovery()
-                    return dispatcher.standby()
-                }
-            },
-            { power -> updateState { it.copy(power = power) } }
+            session,
+            dispatcher,
+            apps,
+            current = { state.value },
+            foreground = { foreground },
+            publishConnection = { status -> updateState { it.copy(connection = status) } },
+            publishPower = { power -> updateState { it.copy(power = power) } },
+            dismissKeyboard = ::dismissKeyboard,
+            powerFactory = powerFactory
         )
     }
 
@@ -260,9 +237,7 @@ class RemoteViewModel(
         wifi.stop()
         operation?.cancel()
         apps.reset()
-        power.reset()
-        dispatcher.discardPending()
-        session.disconnect()
+        binding.endSession()
     }
 
     private fun refresh() {
@@ -271,9 +246,7 @@ class RemoteViewModel(
 
     private fun disconnectForSelection() {
         clearKeyboardIntent()
-        power.reset()
-        dispatcher.discardPending()
-        session.disconnect()
+        binding.endSession()
         apps.reset()
     }
 
@@ -288,8 +261,7 @@ class RemoteViewModel(
     fun connect(pair: Boolean) {
         operation?.cancel()
         clearKeyboardIntent()
-        power.reset()
-        dispatcher.discardPending()
+        binding.resetPowerAndPendingKey()
         if (foreground) state.value.selected?.let { session.connect(it, pair) }
     }
 
@@ -377,16 +349,14 @@ class RemoteViewModel(
         val tv = state.value.selected ?: return
         // Wake needs the phone's Wi-Fi broadcast; the control shows the hint instead.
         if (!state.value.onWifi) return
-        power.toggle(tv, state.value.ready)
+        binding.togglePower(tv, state.value.ready)
     }
 
     override fun onCleared() {
         clearKeyboardIntent()
         wifi.stop()
         apps.reset()
-        power.reset()
-        dispatcher.discardPending()
-        session.disconnect()
+        binding.endSession()
         probe.close()
         appProbe.close()
         appLauncher.close()
