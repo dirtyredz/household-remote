@@ -5,7 +5,10 @@ import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.network.NoWifiException
 import com.dirtyredz.householdremote.network.WifiRoute
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
@@ -35,30 +38,43 @@ class TvInfoClient(private val wifi: () -> WifiRoute?) : TvProbe {
                 "Use a private LAN IPv4 address"
             }
             val route = wifi() ?: throw NoWifiException()
-            client.newBuilder().socketFactory(route.sockets).build().newCall(
+            val call = client.newBuilder().socketFactory(route.sockets).build().newCall(
                 Request.Builder().url("http://$ip:$port/api/v2/").build()
-            ).execute().use { response ->
-                check(response.isSuccessful) { "TV information unavailable" }
-                val source = response.body.source()
-                source.request(65537)
-                require(source.buffer.size <= 65536) { "TV information too large" }
-                val bytes = source.readByteArray()
-                val device = Json.parseToJsonElement(
-                    String(bytes)
-                ).jsonObject["device"]!!.jsonObject
-                fun field(name: String) = device[name]?.jsonPrimitive?.contentOrNull.orEmpty()
-                val mac = field("wifiMac").ifBlank { field("mac") }.uppercase()
-                val tv =
-                    Tv(
-                        mac.replace(":", ""),
-                        field("name").ifBlank {
-                            "Samsung TV"
-                        },
-                        field("modelName"),
-                        mac,
-                        ip
-                    )
-                if (testLoopback) tv else HouseholdImport.validate(tv)
+            )
+            // execute() blocks the thread, so only cancelling the call ends it early.
+            val canceller = launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    call.cancel()
+                }
+            }
+            try {
+                call.execute().use { response ->
+                    check(response.isSuccessful) { "TV information unavailable" }
+                    val source = response.body.source()
+                    source.request(65537)
+                    require(source.buffer.size <= 65536) { "TV information too large" }
+                    val bytes = source.readByteArray()
+                    val device = Json.parseToJsonElement(
+                        String(bytes)
+                    ).jsonObject["device"]!!.jsonObject
+                    fun field(name: String) = device[name]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    val mac = field("wifiMac").ifBlank { field("mac") }.uppercase()
+                    val tv =
+                        Tv(
+                            mac.replace(":", ""),
+                            field("name").ifBlank {
+                                "Samsung TV"
+                            },
+                            field("modelName"),
+                            mac,
+                            ip
+                        )
+                    if (testLoopback) tv else HouseholdImport.validate(tv)
+                }
+            } finally {
+                canceller.cancel()
             }
         }
     override fun close() {

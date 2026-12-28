@@ -3,6 +3,7 @@ package com.dirtyredz.householdremote.discovery
 import java.io.IOException
 import java.net.SocketException
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -24,6 +25,16 @@ class WifiSocketsTest {
         lan.wifi.bindFailure = SocketException("injected")
         assertThrows(IOException::class.java) { ssdpSocket(lan.wifi).close() }
         assertTrue(checkNotNull(lan.wifi.bound).isClosed)
+    }
+
+    @Test fun cancellingAProbeEndsItsBlockedCall() = runBlocking {
+        val ip = lan.tv(3, delayMs = 2_500)
+        tvProbe { lan.wifi }.use { probe ->
+            val start = System.nanoTime()
+            assertEquals(null, withTimeoutOrNull(200) { probe.probe(ip) })
+            val tookMs = (System.nanoTime() - start) / 1_000_000
+            assertTrue("took $tookMs ms", tookMs < 1_500)
+        }
     }
 
     @Test fun probeUsesTheWifiNetworkResolvedForEachCall() = runBlocking {

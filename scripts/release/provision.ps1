@@ -1,12 +1,12 @@
 <#
 .SYNOPSIS
-Create this app's permanent signing identity in an attended 1Password session.
+RETIRED: created this app's permanent signing identity. It has been provisioned, so this now refuses.
 .DESCRIPTION
 Owner-only. Uses installed keytool/op, no downloads. Writes only repo .tmp and public fingerprint.
-Exit 0 success/dry-run, 1 failure. Run once, then commit the public fingerprint before release.
+Exit 0 success/dry-run, 1 failure. Releases are signed through the vault profile "household-remote".
 #>
 [CmdletBinding()]
-param([switch]$DryRun, [string]$Vault = 'Personal')
+param([switch]$DryRun, [string]$Vault = 'Agents')
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '../owner/owner-run.ps1')

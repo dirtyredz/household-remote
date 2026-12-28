@@ -2,11 +2,11 @@
 .SYNOPSIS
 Verify a successful CI release, sign locally using 1Password, publish public assets last.
 .DESCRIPTION
-Owner-run, attended. Requires installed gh, op, Node, Java and Android build tools 35.0.0.
+Attended fallback; normal signing is the vault profile "household-remote". Requires installed gh, op, Node, Java and Android build tools 35.0.0.
 Dry run does not access 1Password or GitHub. Exit 0 success/dry-run, 1 failure.
 #>
 [CmdletBinding()]
-param([switch]$DryRun, [string]$Tag, [string]$RunId, [string]$KeyDocument, [string]$PasswordReference, [string]$Vault = 'Personal', [string]$AndroidSdk = $env:ANDROID_HOME)
+param([switch]$DryRun, [string]$Tag, [string]$RunId, [string]$KeyDocument, [string]$PasswordReference, [string]$Vault = 'Agents', [string]$AndroidSdk = $env:ANDROID_HOME)
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '../owner/owner-run.ps1')

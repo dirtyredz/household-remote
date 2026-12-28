@@ -1,6 +1,7 @@
 package com.dirtyredz.householdremote.remote
 
 import com.dirtyredz.householdremote.inventory.Tv
+import com.dirtyredz.householdremote.network.NO_WIFI_MESSAGE
 import com.dirtyredz.householdremote.security.Credential
 import com.dirtyredz.householdremote.security.Credentials
 import kotlinx.coroutines.CoroutineScope
@@ -492,7 +493,7 @@ class RecoveryPolicyTest {
         h.session.networkChanged(false)
         runCurrent()
         assertEquals(ConnectionState.Unavailable, h.state)
-        assertEquals(ConnectionStatus.NO_WIFI, h.statuses.last().message)
+        assertEquals(NO_WIFI_MESSAGE, h.statuses.last().message)
         assertEquals(0, h.live)
         advanceTimeBy(300_000)
         runCurrent()
@@ -531,7 +532,7 @@ class RecoveryPolicyTest {
         runCurrent()
         assertEquals(0, h.sockets.size)
         assertEquals(0, h.store.removals)
-        assertEquals(ConnectionStatus.NO_WIFI, h.statuses.last().message)
+        assertEquals(NO_WIFI_MESSAGE, h.statuses.last().message)
         h.session.networkChanged(true)
         runCurrent()
         assertEquals(1, h.sockets.size)
@@ -615,6 +616,22 @@ class RecoveryPolicyTest {
         advanceTimeBy(120_000)
         runCurrent()
         assertEquals(attempts, h.sockets.size)
+        h.session.disconnect()
+    }
+
+    @Test fun timedOutProbesStillStartOneProbeIntervalApart() = runTest {
+        val h = harness()
+        exhaustedRecovery(h)
+        val before = h.sockets.size
+        // Nothing ever answers, so every probe runs into the 10 s attempt deadline.
+        repeat(400) {
+            advanceTimeBy(500)
+            runCurrent()
+            assertTrue("never two live attempts", h.live <= 1)
+        }
+        val starts = h.openedAt.drop(before)
+        assertTrue("several probes, got ${starts.size}", starts.size >= 4)
+        assertEquals(List(starts.size - 1) { 30_000L }, starts.zipWithNext { a, b -> b - a })
         h.session.disconnect()
     }
 
