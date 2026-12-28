@@ -4,14 +4,21 @@ import android.content.Context
 import com.dirtyredz.householdremote.BuildConfig
 import java.io.File
 
-class ReleaseUpdater(private val context: Context) {
+interface UpdateOperations {
+    suspend fun check(): UpdateArtifact
+    suspend fun download(artifact: UpdateArtifact): File
+    fun install(file: File): Boolean
+    fun close()
+}
+
+class ReleaseUpdater(private val context: Context) : UpdateOperations {
     private val client = updateHttpClient()
     private val feed = ReleaseFeedClient(client)
     private val downloader = VerifyingDownloader(File(context.cacheDir, "updates"), client)
     private val inspector = PackageInspector(context.packageManager, context.packageName)
     private val installer = UpdateInstaller(context)
 
-    suspend fun check(): UpdateArtifact {
+    override suspend fun check(): UpdateArtifact {
         check(!BuildConfig.DEBUG) { "Debug installs do not accept production updates" }
         return feed.check(
             BuildConfig.FLAVOR,
@@ -20,7 +27,7 @@ class ReleaseUpdater(private val context: Context) {
         )
     }
 
-    suspend fun download(artifact: UpdateArtifact): File {
+    override suspend fun download(artifact: UpdateArtifact): File {
         UpdateContract.validate(
             artifact,
             BuildConfig.FLAVOR,
@@ -45,9 +52,9 @@ class ReleaseUpdater(private val context: Context) {
         }
     }
 
-    fun install(file: File): Boolean = installer.install(file)
+    override fun install(file: File): Boolean = installer.install(file)
 
-    fun close() {
+    override fun close() {
         client.dispatcher.cancelAll()
         client.dispatcher.executorService.shutdown()
         client.connectionPool.evictAll()
