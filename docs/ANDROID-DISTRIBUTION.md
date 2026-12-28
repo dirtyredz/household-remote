@@ -21,7 +21,7 @@ Before tagging, commit `docs/releases/<tag>.md` with that version's statement (f
 
 Either path checks source repository, workflow path/event/success, tag commit, clean local commit, CI artifact versus unsigned draft provenance and file hashes. It verifies APK package/version, signs both APKs/AABs locally, verifies the permanent signer, removes the verified unsigned draft assets, uploads only four signed packages plus `update.json` and checksums to that same **draft**, downloads and compares every byte digest, then publishes last. Published releases are never overwritten. Failure leaves the draft unpublished. If replacement has started, inspect the draft and restore the exact unsigned CI assets before retrying; unknown assets are rejected. No Worker credentials exist.
 
-The app manually reads the public latest release, validates flavor/package/version and bounded digest-checked download, compares the archive's signer with its installed signer, and delegates installation to Android. Unknown-source permission denial leaves the update pending; retry the install button after granting it. No login or separate release repository is needed.
+The app manually reads the public latest release, validates flavor/package/version and bounded digest-checked download, compares the archive's signer with its installed signer, and delegates installation to Android. Granting permission to install unknown apps opens the Android installer automatically. Declining leaves Install available. No login or separate release repository is needed.
 
 ## Acceptance still required
 
