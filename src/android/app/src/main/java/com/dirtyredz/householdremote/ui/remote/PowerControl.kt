@@ -29,32 +29,14 @@ fun PowerRow(power: PowerPresentation, onToggle: () -> Unit, modifier: Modifier 
     }
 }
 
-fun powerLabelText(label: PowerLabel): Int = when (label) {
-    PowerLabel.Power -> R.string.power_label
-    PowerLabel.TurnOff -> R.string.power_turn_off
-    PowerLabel.TurnOn -> R.string.power_turn_on
-    PowerLabel.TurningOn -> R.string.power_turning_on
-    PowerLabel.Connecting -> R.string.power_connecting
-    PowerLabel.TurningOff -> R.string.power_turning_off
-}
-
 /**
  * Round hot-pink power key. Its white power icon never changes; TalkBack speaks the current
  * action and inferred TV state. Disabled state may reduce the control's alpha.
  */
 @Composable
 fun PowerControl(power: PowerPresentation, onToggle: () -> Unit, modifier: Modifier = Modifier) {
-    val label = stringResource(powerLabelText(power.label))
-    val status = stringResource(
-        when (power.status) {
-            PowerStatus.SelectTv -> R.string.power_status_select_tv
-            PowerStatus.OnConnected -> R.string.power_status_on
-            PowerStatus.OffOrUnreachable -> R.string.power_status_off
-            PowerStatus.StandbySent -> R.string.power_status_standby_sent
-            PowerStatus.InProgress -> R.string.power_status_in_progress
-            PowerStatus.NotOnWifi -> R.string.power_status_no_wifi
-        }
-    )
+    val label = stringResource(power.label.stringRes())
+    val status = stringResource(power.status.stringRes())
     RemoteButton(
         description = label,
         onClick = onToggle,

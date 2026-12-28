@@ -21,7 +21,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.dirtyredz.householdremote.R
 
 /**
  * Compact connection status for the header: a filled dot when connected and an outlined
@@ -34,17 +33,7 @@ fun ConnectionIndicator(
     onWifiSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val text = stringResource(
-        when (label) {
-            ConnectionLabel.Connected -> R.string.connection_connected
-            ConnectionLabel.Connecting -> R.string.connection_connecting
-            ConnectionLabel.Reconnecting -> R.string.connection_reconnecting
-            ConnectionLabel.ApproveOnTv -> R.string.connection_approve
-            ConnectionLabel.Unavailable -> R.string.connection_unavailable_short
-            ConnectionLabel.Offline -> R.string.connection_offline
-            ConnectionLabel.NotOnWifi -> R.string.connection_no_wifi_short
-        }
-    )
+    val text = stringResource(label.stringRes())
     val action = if (label == ConnectionLabel.NotOnWifi) {
         Modifier.minimumInteractiveComponentSize().clickable(onClick = onWifiSettings)
     } else {
