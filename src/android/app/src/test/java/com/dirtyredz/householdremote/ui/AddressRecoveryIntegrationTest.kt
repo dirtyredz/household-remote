@@ -6,6 +6,7 @@ import com.dirtyredz.householdremote.discovery.SsdpReply
 import com.dirtyredz.householdremote.discovery.SsdpSocket
 import com.dirtyredz.householdremote.discovery.TvProbe
 import com.dirtyredz.householdremote.inventory.Household
+import com.dirtyredz.householdremote.inventory.HouseholdImport
 import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.remote.ConnectionState
 import com.dirtyredz.householdremote.remote.PairedPeer
@@ -19,6 +20,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
+import kotlinx.serialization.encodeToString
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -86,6 +89,34 @@ class AddressRecoveryIntegrationTest {
                 assertEquals(1, inventory.saves)
                 assertEquals(1, scans)
                 reloaded.stop()
+            }
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test fun addressImportedWhileCandidateConnectsIsKeptAndFollowed() = runBlocking {
+        Dispatchers.setMain(coroutineContext[ContinuationInterceptor] as CoroutineDispatcher)
+        try {
+            withTimeout(10_000) {
+                val imported = room.copy(ip = "192.168.1.20")
+                val model = model()
+                peer.attempts.receive().closed()
+                val candidate = peer.attempts.receive()
+                val manifest = Household(listOf(imported))
+                model.importManifest(HouseholdImport.json.encodeToString(manifest))
+                model.state.first { it.selected?.ip == imported.ip }
+                candidate.message("""{"event":"ms.channel.connect","data":{}}""")
+                yield() // the session handles the connect event
+                assertEquals(imported.ip, inventory.load().tvs.first { it.mac == room.mac }.ip)
+                val followed = peer.attempts.receive()
+                assertEquals(listOf(room.ip, moved.ip, imported.ip), peer.hosts)
+                followed.message("""{"event":"ms.channel.connect","data":{}}""")
+                assertEquals(imported.ip, checks.receive())
+                assertEquals(ConnectionState.Connected, model.state.value.connection.state)
+                assertEquals(imported.ip, inventory.load().tvs.first { it.mac == room.mac }.ip)
+                assertEquals(1, inventory.saves)
+                model.stop()
             }
         } finally {
             Dispatchers.resetMain()

@@ -19,9 +19,14 @@ class HouseholdState(private val repository: HouseholdRepository) {
         save(merged.copy(selected = merged.tvs.first { it.mac == tv.mac }.id))
     }
 
-    fun saveAddress(tv: Tv) {
+    /**
+     * Saves [tv]'s address only while the inventory still holds [from]; an address saved since
+     * then wins. Returns the TV as the inventory now holds it.
+     */
+    fun saveAddress(tv: Tv, from: String): Tv {
         val saved = checkNotNull(selected)
         check(saved.mac == tv.mac)
-        merge(listOf(saved.copy(ip = tv.ip)))
+        if (saved.ip == from) merge(listOf(saved.copy(ip = tv.ip)))
+        return checkNotNull(selected)
     }
 }

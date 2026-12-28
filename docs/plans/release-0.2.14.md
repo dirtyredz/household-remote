@@ -5,7 +5,7 @@ The lead's decision after the trim; it overrides the text below where they diffe
 | Item | Decision | Why |
 |---|---|---|
 | Household holder extracted from `RemoteViewModel` | keep, small (load, selection, save) | RemoteViewModel must not grow; a write behind its cache would be overwritten |
-| Change listener, save-before-publish reorder, guarded update API | cut | job cancellation and `merge` cover it; one selected-MAC check stays in the address save |
+| Change listener, save-before-publish reorder, guarded update API | cut, except the previous-IP guard: restored after sign-off P0 | job cancellation and `merge` cover the rest; import and discover do not cancel a connecting candidate, so the address save checks the selected MAC and the starting IP, else the session follows the saved address |
 | `AddressRecovery` class | cut to one small function in `discovery/` | discovery and probe already verify and dedupe |
 | `RemoteSession` trigger, provisional address, pinned connect, save only after authentication | keep | the feature |
 | Failed candidate falls back to the dead saved address | changed: keep the candidate for the rest of the window and quiet probes; clear on success or stop | one transient failure must not strand the TV |

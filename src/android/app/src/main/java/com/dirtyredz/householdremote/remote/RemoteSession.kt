@@ -34,7 +34,7 @@ class RemoteSession(
     private val timing: SessionTiming = SessionTiming(),
     private val imeChanged: (Boolean) -> Unit = {},
     private val rediscover: suspend (Tv) -> String? = { null },
-    private val saveAddress: (Tv) -> Unit = {},
+    private val saveAddress: (Tv, String) -> Tv = { tv, _ -> tv },
     private val transport: TvTransport = OkHttpTvTransport(timing.pingIntervalMs)
 ) {
     private data class Target(val tv: Tv, val port: Int)
@@ -245,10 +245,11 @@ class RemoteSession(
 
     private fun established() {
         candidate?.let { tv ->
-            saveAddress(tv)
-            target = target?.copy(tv = tv)
-            messages.selectTv(tv.mac, listOf(tv.name, tv.mac, tv.ip))
+            val saved = saveAddress(tv, checkNotNull(target).tv.ip)
+            target = target?.copy(tv = saved)
+            messages.selectTv(saved.mac, listOf(saved.name, saved.mac, saved.ip))
             candidate = null
+            if (saved.ip != tv.ip) return follow()
         }
         attemptTimer?.cancel()
         attemptTimer = null
@@ -269,6 +270,14 @@ class RemoteSession(
             pendingImeStart = false
             imeChanged(true)
         }
+    }
+
+    /** The inventory got another address while this attempt connected: go there instead. */
+    private fun follow() {
+        val wasProbe = probing
+        teardownAttempt()
+        probing = wasProbe
+        open(false)
     }
 
     private fun dropped(id: Int, failure: ConnectionFailure) {
