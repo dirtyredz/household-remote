@@ -49,6 +49,26 @@ object SamsungProtocol {
         }.toString()
     }
 
+    internal enum class KeyboardFrame { Snapshot, InputEnd, Digit }
+
+    internal fun keyboardFrame(raw: String): KeyboardFrame? {
+        val value = runCatching { Json.parseToJsonElement(raw).jsonObject }.getOrNull()
+            ?: return null
+        val params = value["params"] as? JsonObject ?: return null
+        val command = (params["DataOfCmd"] as? JsonPrimitive)?.contentOrNull
+        return when ((params["TypeOfRemote"] as? JsonPrimitive)?.contentOrNull) {
+            "SendInputString" -> KeyboardFrame.Snapshot
+            "SendInputEnd" -> KeyboardFrame.InputEnd
+            "SendRemoteKey" -> if (command?.matches(Regex("KEY_[0-9]")) == true) {
+                KeyboardFrame.Digit
+            } else {
+                null
+            }
+
+            else -> null
+        }
+    }
+
     /** Whole UTF-8 snapshot; replacement behavior needs attended TV acceptance. */
     fun text(text: String): String = buildJsonObject {
         put("method", "ms.remote.control")

@@ -6,6 +6,7 @@ import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.network.FAKE_TV_IP
 import com.dirtyredz.householdremote.network.LoopbackSockets
 import com.dirtyredz.householdremote.network.loopbackAddress
+import com.dirtyredz.householdremote.remote.messages.TvMessageLog
 import com.dirtyredz.householdremote.security.Credential
 import com.dirtyredz.householdremote.security.Credentials
 import com.dirtyredz.householdremote.security.TvTrust
@@ -113,7 +114,7 @@ class SessionTest {
                 val store = Memory()
                 val events = LinkedBlockingQueue<String>()
                 val states = LinkedBlockingQueue<ConnectionState>()
-                val session = RemoteSession(serial.scope, store, { status ->
+                val session = RemoteSession(serial.scope, store, TvMessageLog(), { status ->
                     states.add(status.state)
                     events.add(status.message)
                 }, {}, transport = loopbackTransport(server.port))
@@ -206,7 +207,7 @@ class SessionTest {
                 val states = LinkedBlockingQueue<ConnectionState>()
                 val transport = loopbackTransport(server.port)
                 val session =
-                    RemoteSession(serial.scope, store, { status ->
+                    RemoteSession(serial.scope, store, TvMessageLog(), { status ->
                         states.add(status.state)
                         status.failure?.let(failed::add)
                     }, {}, SessionTiming(backoffMs = listOf(50)), transport = transport)
@@ -247,7 +248,7 @@ class SessionTest {
                 val states = LinkedBlockingQueue<ConnectionState>()
                 var cancelled = 0
                 val session =
-                    RemoteSession(serial.scope, store, { status ->
+                    RemoteSession(serial.scope, store, TvMessageLog(), { status ->
                         states.add(status.state)
                         if (status.message.startsWith(
                                 "Approval timed out"

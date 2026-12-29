@@ -2,6 +2,7 @@ package com.dirtyredz.householdremote.remote
 
 import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.network.NO_WIFI_MESSAGE
+import com.dirtyredz.householdremote.remote.messages.TvMessageLog
 import com.dirtyredz.householdremote.security.Credential
 import com.dirtyredz.householdremote.security.Credentials
 import kotlinx.coroutines.CoroutineScope
@@ -69,9 +70,11 @@ class RecoveryPolicyTest {
         var imeStarts = 0
         var cancels = 0
         var now: () -> Long = { 0 }
+        val messages = TvMessageLog()
         val session = RemoteSession(
             scope,
             store,
+            messages,
             {
                 statuses += it
                 if (it.state == ConnectionState.Connected) tokensAtConnected += store.token
@@ -146,14 +149,14 @@ class RecoveryPolicyTest {
         h.last.connectEvent()
         runCurrent()
         assertFalse(h.ime)
-        assertEquals(5, h.session.messages.entries.value.size)
-        assertTrue(h.session.messages.entries.value.any { it.contains("unrelated") })
-        assertFalse(h.session.messages.entries.value.any { it.contains("secret") })
+        assertEquals(5, h.messages.entries.value.size)
+        assertTrue(h.messages.entries.value.any { it.contains("unrelated") })
+        assertFalse(h.messages.entries.value.any { it.contains("secret") })
         val old = h.last
         h.session.connect(bedroom)
         old.events.message("""{"event":"ms.remote.imeStart"}""")
         runCurrent()
-        assertTrue(h.session.messages.entries.value.isEmpty())
+        assertTrue(h.messages.entries.value.isEmpty())
         h.last.connectEvent()
         runCurrent()
         assertFalse(h.ime)
@@ -263,17 +266,17 @@ class RecoveryPolicyTest {
         h.last.events.message("""{"event":"ms.remote.imeUpdate"}""")
         runCurrent()
         assertTrue(h.session.send(SamsungProtocol.key("KEY_7")))
-        assertEquals(3, h.session.messages.entries.value.size)
+        assertEquals(3, h.messages.entries.value.size)
 
         h.last.drop()
         advanceTimeBy(1_001)
         runCurrent()
 
-        assertEquals("an attempt alone is no reconnect", 3, h.session.messages.entries.value.size)
+        assertEquals("an attempt alone is no reconnect", 3, h.messages.entries.value.size)
         h.last.connectEvent()
         runCurrent()
 
-        val messages = h.session.messages.entries.value
+        val messages = h.messages.entries.value
         assertEquals(5, messages.size)
         assertTrue(messages[1].contains("ms.remote.imeUpdate"))
         assertTrue(messages[2].contains("KEY_7"))

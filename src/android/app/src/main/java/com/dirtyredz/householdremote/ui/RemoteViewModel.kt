@@ -22,6 +22,7 @@ import com.dirtyredz.householdremote.remote.RemoteSession
 import com.dirtyredz.householdremote.remote.grid.GridPacing
 import com.dirtyredz.householdremote.remote.grid.GridTyping
 import com.dirtyredz.householdremote.remote.input.KeyDispatcher
+import com.dirtyredz.householdremote.remote.messages.TvMessageLog
 import com.dirtyredz.householdremote.security.Credentials
 import com.dirtyredz.householdremote.ui.typing.TypingInput
 import com.dirtyredz.householdremote.ui.typing.TypingLayout
@@ -35,6 +36,7 @@ import kotlinx.coroutines.launch
 typealias RemoteSessionFactory = (
     CoroutineScope,
     Credentials,
+    TvMessageLog,
     (ConnectionStatus) -> Unit,
     () -> Unit,
     (Boolean) -> Unit,
@@ -63,6 +65,7 @@ class RemoteViewModel(
     private val discovery: SsdpDiscovery,
     private val wifi: WifiMonitor,
     credentials: Credentials,
+    messages: TvMessageLog,
     sessionFactory: RemoteSessionFactory,
     dispatcherFactory: KeyDispatcherFactory,
     powerFactory: PowerControllerFactory,
@@ -118,6 +121,7 @@ class RemoteViewModel(
         session = sessionFactory(
             viewModelScope,
             credentials,
+            messages,
             ::onConnection,
             ::onAttemptCancelled,
             ::tvImeChanged,
@@ -130,11 +134,11 @@ class RemoteViewModel(
             { session.send(it) },
             {},
             state.value.gridDelayMs,
-            session.messages::gridPress
+            messages::gridPress
         )
         typing = TypingInput(
             dispatcher::text,
-            GridTyping(dispatcher::grid, session.messages::ignoredGridCharacter),
+            GridTyping(dispatcher::grid, messages::ignoredGridCharacter),
             dispatcher::discardGrid,
             initialTypingLayout
         )
@@ -161,7 +165,7 @@ class RemoteViewModel(
         )
     }
 
-    val tvMessages get() = session.messages.entries
+    val tvMessages = messages.entries
 
     fun setGridDelay(value: Long) {
         val delayMs = dispatcher.setGridDelay(value)

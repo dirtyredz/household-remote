@@ -17,6 +17,7 @@ import com.dirtyredz.householdremote.power.TvWake
 import com.dirtyredz.householdremote.remote.RemoteSession
 import com.dirtyredz.householdremote.remote.TvTransport
 import com.dirtyredz.householdremote.remote.input.KeyDispatcher
+import com.dirtyredz.householdremote.remote.messages.TvMessageLog
 import com.dirtyredz.householdremote.security.Credential
 import com.dirtyredz.householdremote.security.Credentials
 import com.dirtyredz.householdremote.ui.typing.TypingLayout
@@ -74,10 +75,12 @@ fun startedModel(
     discovery = discovery,
     wifi = wifi,
     credentials = credentials,
-    sessionFactory = { scope, store, status, cancelled, imeChanged, saveAddress ->
+    messages = TvMessageLog(),
+    sessionFactory = { scope, store, log, status, cancelled, imeChanged, saveAddress ->
         RemoteSession(
             scope,
             store,
+            log,
             status,
             cancelled,
             imeChanged = imeChanged,

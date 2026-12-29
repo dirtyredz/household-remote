@@ -2,6 +2,7 @@ package com.dirtyredz.householdremote.remote
 
 import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.network.NO_WIFI_MESSAGE
+import com.dirtyredz.householdremote.remote.messages.TvMessageLog
 import com.dirtyredz.householdremote.security.Credential
 import com.dirtyredz.householdremote.security.Credentials
 import kotlinx.coroutines.CoroutineScope
@@ -29,6 +30,7 @@ import kotlinx.coroutines.launch
 class RemoteSession(
     private val scope: CoroutineScope,
     private val credentials: Credentials,
+    private val messages: TvMessageLog,
     private val status: (ConnectionStatus) -> Unit,
     private val cancelled: () -> Unit,
     private val timing: SessionTiming = SessionTiming(),
@@ -47,7 +49,6 @@ class RemoteSession(
     private var attempt = 0
     private var socket: TransportSocket? = null
     private var pairing = false
-    val messages = TvMessageLog()
     private val imeEvents = ImeEvents(imeChanged)
     private var ready = false
     private var recover = true

@@ -1,5 +1,6 @@
-package com.dirtyredz.householdremote.remote
+package com.dirtyredz.householdremote.remote.messages
 
+import com.dirtyredz.householdremote.remote.SamsungProtocol
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

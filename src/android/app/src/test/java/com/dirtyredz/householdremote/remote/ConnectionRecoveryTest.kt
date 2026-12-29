@@ -4,6 +4,7 @@ import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.network.FAKE_TV_IP
 import com.dirtyredz.householdremote.network.loopbackAddress
 import com.dirtyredz.householdremote.remote.input.KeyDispatcher
+import com.dirtyredz.householdremote.remote.messages.TvMessageLog
 import com.dirtyredz.householdremote.security.Credential
 import com.dirtyredz.householdremote.security.Credentials
 import com.dirtyredz.householdremote.security.TvTrust
@@ -72,7 +73,7 @@ class ConnectionRecoveryTest {
             server.start(loopbackAddress, 0)
             proxy = if (proxied) FaultProxy(server.port) else null
             val transport = loopbackTransport(proxy?.port ?: server.port, timing)
-            session = RemoteSession(serial.scope, store, { status ->
+            session = RemoteSession(serial.scope, store, TvMessageLog(), { status ->
                 if (status.ready) dispatcher.start()
                 states.add(status.state)
             }, { dispatcher.cancel() }, timing, transport = transport)
