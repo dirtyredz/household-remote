@@ -7,8 +7,8 @@ import com.dirtyredz.householdremote.apps.TvApp
 import com.dirtyredz.householdremote.discovery.SsdpDiscovery
 import com.dirtyredz.householdremote.discovery.TvProbe
 import com.dirtyredz.householdremote.inventory.Household
-import com.dirtyredz.householdremote.inventory.HouseholdImport
 import com.dirtyredz.householdremote.inventory.HouseholdRepository
+import com.dirtyredz.householdremote.inventory.HouseholdRules
 import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.network.WifiMonitor
 import com.dirtyredz.householdremote.power.AwakeClock
@@ -17,8 +17,10 @@ import com.dirtyredz.householdremote.power.TvWake
 import com.dirtyredz.householdremote.remote.RemoteSession
 import com.dirtyredz.householdremote.remote.TvTransport
 import com.dirtyredz.householdremote.remote.input.KeyDispatcher
+import com.dirtyredz.householdremote.remote.messages.TvMessageLog
 import com.dirtyredz.householdremote.security.Credential
 import com.dirtyredz.householdremote.security.Credentials
+import com.dirtyredz.householdremote.ui.typing.TypingLayout
 
 /** In-memory inventory that counts writes. */
 class FakeHouseholds(private var saved: Household = Household()) : HouseholdRepository {
@@ -29,7 +31,7 @@ class FakeHouseholds(private var saved: Household = Household()) : HouseholdRepo
         saves++
     }
     override fun merge(current: Household, found: Iterable<Tv>) =
-        found.fold(current, HouseholdImport::merge)
+        found.fold(current, HouseholdRules::merge)
 }
 
 /** A phone Wi-Fi the test turns on and off. */
@@ -55,9 +57,11 @@ fun startedModel(
         override fun remove(identity: String) = Unit
     },
     transport: TvTransport = TvTransport { _, _, _, _ -> error("Unexpected socket") },
+    initialTypingLayout: TypingLayout = TypingLayout.Shared,
     checkApps: (String) -> Unit = {}
 ) = RemoteViewModel(
     repository = households,
+    initialTypingLayout = initialTypingLayout,
     probe = probe,
     appProbe = object : AppInstallProbe {
         override suspend fun installed(ip: String): Map<TvApp, AppInstall> {
@@ -71,10 +75,12 @@ fun startedModel(
     discovery = discovery,
     wifi = wifi,
     credentials = credentials,
-    sessionFactory = { scope, store, status, cancelled, imeChanged, saveAddress ->
+    messages = TvMessageLog(),
+    sessionFactory = { scope, store, log, status, cancelled, imeChanged, saveAddress ->
         RemoteSession(
             scope,
             store,
+            log,
             status,
             cancelled,
             imeChanged = imeChanged,

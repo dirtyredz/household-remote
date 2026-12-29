@@ -3,12 +3,15 @@ package com.dirtyredz.householdremote.remote
 import com.dirtyredz.householdremote.discovery.FakeWifi
 import com.dirtyredz.householdremote.discovery.TvInfoClient
 import com.dirtyredz.householdremote.inventory.Tv
+import com.dirtyredz.householdremote.network.FAKE_TV_IP
+import com.dirtyredz.householdremote.network.LoopbackSockets
+import com.dirtyredz.householdremote.network.loopbackAddress
+import com.dirtyredz.householdremote.remote.messages.TvMessageLog
 import com.dirtyredz.householdremote.security.Credential
 import com.dirtyredz.householdremote.security.Credentials
 import com.dirtyredz.householdremote.security.TvTrust
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
-import javax.net.SocketFactory
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -37,7 +40,7 @@ class SessionTest {
             value = null
         }
     }
-    private val tv = Tv("fake", "Fake", "test", "AA:BB:CC:DD:EE:FF", "127.0.0.1")
+    private val tv = Tv("fake", "Fake", "test", "AA:BB:CC:DD:EE:FF", FAKE_TV_IP)
 
     @Test fun fakeRestParsesIdentity() = runBlocking {
         MockWebServer().use { server ->
@@ -46,14 +49,34 @@ class SessionTest {
                     """{"device":{"name":"Fake","wifiMac":"AA:BB:CC:DD:EE:FF"}}"""
                 ).build()
             )
-            server.start()
-            val info = TvInfoClient { FakeWifi(SocketFactory.getDefault()) }
+            server.start(loopbackAddress, 0)
+            val info = TvInfoClient { FakeWifi(LoopbackSockets(server.port, 8001)) }
             try {
-                assertEquals(tv.mac, info.probe("127.0.0.1", server.port, true).mac)
+                assertEquals(tv.mac, info.probe(tv.ip).mac)
             } finally {
                 info.close()
             }
-            assertEquals("/api/v2/", server.takeRequest().url.encodedPath)
+            val request = server.takeRequest()
+            assertEquals("GET", request.method)
+            assertEquals("$FAKE_TV_IP:8001", request.headers["Host"])
+            assertEquals("/api/v2/", request.url.encodedPath)
+        }
+    }
+
+    @Test fun fakeRestRejectsInvalidIdentity() {
+        MockWebServer().use { server ->
+            server.enqueue(
+                MockResponse.Builder().body(
+                    """{"device":{"name":"Fake","wifiMac":"00:00:00:00:00:00"}}"""
+                ).build()
+            )
+            server.start(loopbackAddress, 0)
+            TvInfoClient { FakeWifi(LoopbackSockets(server.port, 8001)) }.use { info ->
+                assertThrows(IllegalArgumentException::class.java) {
+                    runBlocking { info.probe(tv.ip) }
+                }
+            }
+            assertEquals(1, server.requestCount)
         }
     }
 
@@ -86,15 +109,15 @@ class SessionTest {
                     }
                 }).build()
             )
-            server.start()
+            server.start(loopbackAddress, 0)
             SerialSessionScope().use { serial ->
                 val store = Memory()
                 val events = LinkedBlockingQueue<String>()
                 val states = LinkedBlockingQueue<ConnectionState>()
-                val session = RemoteSession(serial.scope, store, { status ->
+                val session = RemoteSession(serial.scope, store, TvMessageLog(), { status ->
                     states.add(status.state)
                     events.add(status.message)
-                }, {}, transport = loopbackTransport())
+                }, {}, transport = loopbackTransport(server.port))
                 fun awaitStatus(expected: String) {
                     val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
                     while (System.nanoTime() <
@@ -109,7 +132,7 @@ class SessionTest {
                     fail("Missing status: $expected")
                 }
                 try {
-                    serial.onSession { session.connect(tv, true, server.port) }
+                    serial.onSession { session.connect(tv, pairing = true) }
                     awaitStatus("Connected")
                     assertEquals("first", store.value!!.token)
                     assertTrue(serial.onSession { session.send(SamsungProtocol.key("KEY_HOME")) })
@@ -119,13 +142,14 @@ class SessionTest {
                     )
                     serial.onSession { session.disconnect() }
                     assertFalse(serial.onSession { session.send(SamsungProtocol.key("KEY_UP")) })
-                    serial.onSession { session.connect(tv, false, server.port) }
+                    serial.onSession { session.connect(tv) }
                     awaitStatus("Connected")
                     assertEquals("refreshed", store.value!!.token)
                     assertNull(received.poll(100, TimeUnit.MILLISECONDS))
-                    server.takeRequest()
+                    val first = server.takeRequest()
+                    assertEquals("$FAKE_TV_IP:8002", first.headers["Host"])
                     assertEquals("first", server.takeRequest().url.queryParameter("token"))
-                    serial.onSession { session.connect(tv, false, server.port) }
+                    serial.onSession { session.connect(tv) }
                     awaitStatus("Denied")
                     assertFalse(serial.onSession { session.send(SamsungProtocol.key("KEY_HOME")) })
                     serial.onSession { session.disconnect() }
@@ -176,18 +200,19 @@ class SessionTest {
             server.enqueue(
                 MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {}).build()
             )
-            server.start()
+            server.start(loopbackAddress, 0)
             SerialSessionScope().use { serial ->
                 val store = Memory().apply { value = Credential("old-token", observed) }
                 val failed = LinkedBlockingQueue<ConnectionFailure>()
                 val states = LinkedBlockingQueue<ConnectionState>()
+                val transport = loopbackTransport(server.port)
                 val session =
-                    RemoteSession(serial.scope, store, { status ->
+                    RemoteSession(serial.scope, store, TvMessageLog(), { status ->
                         states.add(status.state)
                         status.failure?.let(failed::add)
-                    }, {}, SessionTiming(backoffMs = listOf(50)), transport = loopbackTransport())
+                    }, {}, SessionTiming(backoffMs = listOf(50)), transport = transport)
                 try {
-                    serial.onSession { session.connect(tv, false, server.port) }
+                    serial.onSession { session.connect(tv) }
                     assertEquals(ConnectionFailure.TrustChanged, failed.poll(5, TimeUnit.SECONDS))
                     Thread.sleep(500)
                     assertEquals(
@@ -216,14 +241,14 @@ class SessionTest {
             server.enqueue(
                 MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {}).build()
             )
-            server.start()
+            server.start(loopbackAddress, 0)
             SerialSessionScope().use { serial ->
                 val store = Memory()
                 val timedOut = LinkedBlockingQueue<String>()
                 val states = LinkedBlockingQueue<ConnectionState>()
                 var cancelled = 0
                 val session =
-                    RemoteSession(serial.scope, store, { status ->
+                    RemoteSession(serial.scope, store, TvMessageLog(), { status ->
                         states.add(status.state)
                         if (status.message.startsWith(
                                 "Approval timed out"
@@ -233,9 +258,9 @@ class SessionTest {
                         }
                     }, {
                         cancelled++
-                    }, SessionTiming(approvalMs = 300), transport = loopbackTransport())
+                    }, SessionTiming(approvalMs = 300), transport = loopbackTransport(server.port))
                 try {
-                    serial.onSession { session.connect(tv, true, server.port) }
+                    serial.onSession { session.connect(tv, pairing = true) }
                     assertNotNull(timedOut.poll(5, TimeUnit.SECONDS))
                     assertEquals(
                         listOf(ConnectionState.AwaitingApproval, ConnectionState.Offline),

@@ -1,6 +1,6 @@
 package com.dirtyredz.householdremote.discovery
 
-import com.dirtyredz.householdremote.inventory.HouseholdImport
+import com.dirtyredz.householdremote.inventory.HouseholdRules
 import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.network.NoWifiException
 import com.dirtyredz.householdremote.network.WifiRoute
@@ -34,53 +34,50 @@ class TvInfoClient(private val wifi: () -> WifiRoute?) : TvProbe {
         .connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
         .build()
 
-    override suspend fun probe(ip: String): Tv = probe(ip, 8001, false)
-
-    suspend fun probe(ip: String, port: Int, testLoopback: Boolean): Tv =
-        withContext(Dispatchers.IO) {
-            requirePrivateLan(ip, testLoopback)
-            val route = wifi() ?: throw NoWifiException()
-            val call = client.newBuilder().socketFactory(route.sockets).build().newCall(
-                Request.Builder().url("http://$ip:$port/api/v2/").build()
-            )
-            // execute() blocks the thread, so only cancelling the call ends it early.
-            val canceller = launch(start = CoroutineStart.UNDISPATCHED) {
-                try {
-                    awaitCancellation()
-                } finally {
-                    call.cancel()
-                }
-            }
+    override suspend fun probe(ip: String): Tv = withContext(Dispatchers.IO) {
+        requirePrivateLan(ip)
+        val route = wifi() ?: throw NoWifiException()
+        val call = client.newBuilder().socketFactory(route.sockets).build().newCall(
+            Request.Builder().url("http://$ip:8001/api/v2/").build()
+        )
+        // execute() blocks the thread, so only cancelling the call ends it early.
+        val canceller = launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                call.execute().use { response ->
-                    check(response.isSuccessful) { "TV information unavailable" }
-                    val source = response.body.source()
-                    source.request(65537)
-                    require(source.buffer.size <= 65536) { "TV information too large" }
-                    val bytes = source.readByteArray()
-                    val device = Json.parseToJsonElement(
-                        String(bytes)
-                    ).jsonObject["device"]!!.jsonObject
-                    fun field(name: String) = device[name]?.jsonPrimitive?.contentOrNull.orEmpty()
-                    val mac = field("wifiMac").ifBlank { field("mac") }.uppercase()
-                    val tv =
-                        Tv(
-                            mac.replace(":", ""),
-                            field("name").ifBlank {
-                                "Samsung TV"
-                            },
-                            field("modelName"),
-                            mac,
-                            ip
-                        )
-                    if (testLoopback) tv else HouseholdImport.validate(tv)
-                }
-            } catch (error: IOException) {
-                ensureActive() // a cancelled call fails here; report the cancellation instead
-                throw error
+                awaitCancellation()
             } finally {
-                canceller.cancel()
+                call.cancel()
             }
         }
+        try {
+            call.execute().use { response ->
+                check(response.isSuccessful) { "TV information unavailable" }
+                val source = response.body.source()
+                source.request(65537)
+                require(source.buffer.size <= 65536) { "TV information too large" }
+                val bytes = source.readByteArray()
+                val device = Json.parseToJsonElement(
+                    String(bytes)
+                ).jsonObject["device"]!!.jsonObject
+                fun field(name: String) = device[name]?.jsonPrimitive?.contentOrNull.orEmpty()
+                val mac = field("wifiMac").ifBlank { field("mac") }.uppercase()
+                val tv =
+                    Tv(
+                        mac.replace(":", ""),
+                        field("name").ifBlank {
+                            "Samsung TV"
+                        },
+                        field("modelName"),
+                        mac,
+                        ip
+                    )
+                HouseholdRules.validate(tv)
+            }
+        } catch (error: IOException) {
+            ensureActive() // a cancelled call fails here; report the cancellation instead
+            throw error
+        } finally {
+            canceller.cancel()
+        }
+    }
     override fun close() = client.shutdown()
 }

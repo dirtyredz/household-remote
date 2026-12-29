@@ -2,6 +2,7 @@ package com.dirtyredz.householdremote.remote
 
 import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.network.NO_WIFI_MESSAGE
+import com.dirtyredz.householdremote.remote.messages.TvMessageLog
 import com.dirtyredz.householdremote.security.Credential
 import com.dirtyredz.householdremote.security.Credentials
 import kotlinx.coroutines.CoroutineScope
@@ -29,17 +30,16 @@ import kotlinx.coroutines.launch
 class RemoteSession(
     private val scope: CoroutineScope,
     private val credentials: Credentials,
+    private val messages: TvMessageLog,
     private val status: (ConnectionStatus) -> Unit,
     private val cancelled: () -> Unit,
     private val timing: SessionTiming = SessionTiming(),
-    private val imeChanged: (Boolean) -> Unit = {},
+    imeChanged: (Boolean) -> Unit = {},
     private val rediscover: suspend (Tv) -> String? = { null },
     private val saveAddress: (Tv, String) -> Tv = { tv, _ -> tv },
     private val transport: TvTransport
 ) {
-    private data class Target(val tv: Tv, val port: Int)
-
-    private var target: Target? = null
+    private var target: Tv? = null
     private var candidate: Tv? = null
     private var scanned = false
 
@@ -49,8 +49,7 @@ class RemoteSession(
     private var attempt = 0
     private var socket: TransportSocket? = null
     private var pairing = false
-    val messages = TvMessageLog()
-    private var pendingImeStart = false
+    private val imeEvents = ImeEvents(imeChanged)
     private var ready = false
     private var recover = true
     private var failures = 0
@@ -69,10 +68,10 @@ class RemoteSession(
         private set
 
     /** Explicit (re)connect: replaces any session, attempt or recovery for a fresh one. */
-    fun connect(tv: Tv, pairing: Boolean = false, port: Int = DEFAULT_PORT) {
+    fun connect(tv: Tv, pairing: Boolean = false) {
         stopAll()
         halted = null
-        target = Target(tv, port)
+        target = tv
         messages.selectTv(tv.mac, listOf(tv.name, tv.mac, tv.ip))
         recover = true
         failures = 0
@@ -86,10 +85,10 @@ class RemoteSession(
      * probed, so a repeated start never restarts input. A TV stopped for trust, pairing or
      * denial only reports that again.
      */
-    fun ensureConnected(tv: Tv, port: Int = DEFAULT_PORT) {
-        if (target == Target(tv, port) && state != ConnectionState.Offline) return
-        val stop = halted?.takeIf { it.first == tv.mac } ?: return connect(tv, port = port)
-        target = Target(tv, port)
+    fun ensureConnected(tv: Tv) {
+        if (target == tv && state != ConnectionState.Offline) return
+        val stop = halted?.takeIf { it.first == tv.mac } ?: return connect(tv)
+        target = tv
         emit(ConnectionState.Offline, stop.second.message, stop.second)
     }
 
@@ -162,8 +161,8 @@ class RemoteSession(
     }
 
     private fun open(pairingAttempt: Boolean) {
-        val tv = candidate ?: target?.tv ?: return
-        val port = target?.port ?: return
+        val selected = target ?: return
+        val tv = candidate ?: selected
         val id = ++attempt
         pairing = pairingAttempt
         // Credentials are re-read on every attempt, so a refreshed token is always used.
@@ -195,7 +194,7 @@ class RemoteSession(
             dropped(id, expired)
         }
         socket = transport.open(
-            SamsungProtocol.url(tv.ip, token, port),
+            SamsungProtocol.url(tv.ip, token),
             saved?.certificate,
             pairingAttempt,
             object : TransportEvents {
@@ -216,17 +215,7 @@ class RemoteSession(
         messages.incoming(text)
         try {
             val (event, refreshed) = SamsungProtocol.event(text)
-            if (event?.startsWith("ms.remote.ime") == true) {
-                when (event) {
-                    "ms.remote.imeStart" -> if (ready) imeChanged(true) else pendingImeStart = true
-
-                    "ms.remote.imeEnd" -> {
-                        pendingImeStart = false
-                        imeChanged(false)
-                    }
-                }
-                return
-            }
+            imeEvents.received(event, ready)
             when (event) {
                 "ms.channel.connect" -> {
                     val pin = socket?.observedPin ?: error("Missing certificate")
@@ -245,8 +234,8 @@ class RemoteSession(
 
     private fun established() {
         candidate?.let { tv ->
-            val saved = saveAddress(tv, checkNotNull(target).tv.ip)
-            target = target?.copy(tv = saved)
+            val saved = saveAddress(tv, checkNotNull(target).ip)
+            target = saved
             messages.selectTv(saved.mac, listOf(saved.name, saved.mac, saved.ip))
             candidate = null
             if (saved.ip != tv.ip) return follow()
@@ -266,10 +255,7 @@ class RemoteSession(
             failures = 0
         }
         emit(ConnectionState.Connected, "Connected")
-        if (pendingImeStart) {
-            pendingImeStart = false
-            imeChanged(true)
-        }
+        imeEvents.connected()
     }
 
     /** The inventory got another address while this attempt connected: go there instead. */
@@ -312,7 +298,7 @@ class RemoteSession(
             delay(firstWaitMs)
             if (scan && !scanned) {
                 scanned = true
-                val tv = checkNotNull(target).tv
+                val tv = checkNotNull(target)
                 val ip = rediscover(tv)
                 ensureActive()
                 if (ip != null) candidate = tv.copy(ip = ip)
@@ -367,7 +353,7 @@ class RemoteSession(
         message: String = failure?.message.orEmpty()
     ) {
         stopRecovery()
-        if (failure in needsUser) halted = target?.let { it.tv.mac to failure!! }
+        if (failure in needsUser) halted = target?.let { it.mac to failure!! }
         emit(ConnectionState.Offline, message, failure)
     }
 
@@ -399,8 +385,7 @@ class RemoteSession(
 
     private fun teardownAttempt() {
         probing = false
-        pendingImeStart = false
-        imeChanged(false)
+        imeEvents.reset()
         attempt++
         ready = false
         attemptTimer?.cancel()
@@ -414,7 +399,6 @@ class RemoteSession(
     }
 
     companion object {
-        const val DEFAULT_PORT = 8002
         private val needsUser = setOf(
             ConnectionFailure.TrustChanged,
             ConnectionFailure.PairingRequired,

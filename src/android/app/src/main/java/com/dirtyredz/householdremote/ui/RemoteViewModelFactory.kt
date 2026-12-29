@@ -20,6 +20,7 @@ import com.dirtyredz.householdremote.remote.RemoteSession
 import com.dirtyredz.householdremote.remote.SessionTiming
 import com.dirtyredz.householdremote.remote.grid.GridPacingSettings
 import com.dirtyredz.householdremote.remote.input.KeyDispatcher
+import com.dirtyredz.householdremote.remote.messages.TvMessageLog
 import com.dirtyredz.householdremote.security.TokenStore
 import com.dirtyredz.householdremote.ui.typing.TypingLayoutSettings
 
@@ -46,10 +47,12 @@ class RemoteViewModelFactory(private val application: Application) : ViewModelPr
             discovery = discovery,
             wifi = AndroidWifiMonitor(application),
             credentials = TokenStore(application),
-            sessionFactory = { scope, credentials, status, cancelled, imeChanged, saveAddress ->
+            messages = TvMessageLog(),
+            sessionFactory = { scope, store, log, status, cancelled, imeChanged, saveAddress ->
                 RemoteSession(
                     scope,
-                    credentials,
+                    store,
+                    log,
                     status,
                     cancelled,
                     imeChanged = imeChanged,

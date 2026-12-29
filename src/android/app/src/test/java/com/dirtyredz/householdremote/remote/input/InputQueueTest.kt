@@ -6,6 +6,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class InputQueueTest {
+    @Test fun gridLimitCountsAllEntriesAndRejectsTheWholeBatch() {
+        val queue = InputQueue()
+        val press = InputEntry.Grid("press", null, 0L)
+        repeat(16) { assertTrue(queue.add(InputEntry.Key("key"))) }
+        assertFalse(queue.add(InputEntry.Launch("overflow")))
+        assertTrue(queue.snapshot("text"))
+        assertTrue(queue.grid(List(8192 - 18) { press }))
+        assertFalse(queue.grid(listOf(press, press)))
+        assertTrue(queue.grid(listOf(press)))
+        assertFalse(queue.grid(listOf(press)))
+        assertTrue(queue.end("reserved"))
+    }
+
     @Test fun typedControlsKeepTheirOrderAndShareTheBound() {
         val queue = InputQueue(controlLimit = 2)
         val key = InputEntry.Key("key")

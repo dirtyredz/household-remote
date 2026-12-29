@@ -8,7 +8,7 @@ import com.dirtyredz.householdremote.apps.AppLauncher
 import com.dirtyredz.householdremote.apps.TvApp
 import com.dirtyredz.householdremote.discovery.SsdpDiscovery
 import com.dirtyredz.householdremote.discovery.TvProbe
-import com.dirtyredz.householdremote.inventory.HouseholdImport
+import com.dirtyredz.householdremote.inventory.HouseholdCodec
 import com.dirtyredz.householdremote.inventory.HouseholdRepository
 import com.dirtyredz.householdremote.inventory.HouseholdState
 import com.dirtyredz.householdremote.inventory.Tv
@@ -22,6 +22,7 @@ import com.dirtyredz.householdremote.remote.RemoteSession
 import com.dirtyredz.householdremote.remote.grid.GridPacing
 import com.dirtyredz.householdremote.remote.grid.GridTyping
 import com.dirtyredz.householdremote.remote.input.KeyDispatcher
+import com.dirtyredz.householdremote.remote.messages.TvMessageLog
 import com.dirtyredz.householdremote.security.Credentials
 import com.dirtyredz.householdremote.ui.typing.TypingInput
 import com.dirtyredz.householdremote.ui.typing.TypingLayout
@@ -35,6 +36,7 @@ import kotlinx.coroutines.launch
 typealias RemoteSessionFactory = (
     CoroutineScope,
     Credentials,
+    TvMessageLog,
     (ConnectionStatus) -> Unit,
     () -> Unit,
     (Boolean) -> Unit,
@@ -63,6 +65,7 @@ class RemoteViewModel(
     private val discovery: SsdpDiscovery,
     private val wifi: WifiMonitor,
     credentials: Credentials,
+    messages: TvMessageLog,
     sessionFactory: RemoteSessionFactory,
     dispatcherFactory: KeyDispatcherFactory,
     powerFactory: PowerControllerFactory,
@@ -98,7 +101,6 @@ class RemoteViewModel(
         }
     }
 
-    /** The one invalidation path for keyboard intent and its still-unsent dispatcher work. */
     private fun clearKeyboardIntent(next: RemoteState = mutable.value, endText: Boolean = false) {
         typing.reset()
         val finish: () -> Unit = {
@@ -119,6 +121,7 @@ class RemoteViewModel(
         session = sessionFactory(
             viewModelScope,
             credentials,
+            messages,
             ::onConnection,
             ::onAttemptCancelled,
             ::tvImeChanged,
@@ -131,16 +134,13 @@ class RemoteViewModel(
             { session.send(it) },
             {},
             state.value.gridDelayMs,
-            session.messages::gridPress
+            messages::gridPress
         )
         typing = TypingInput(
             dispatcher::text,
-            GridTyping(
-                dispatcher::grid,
-                session.messages::ignoredGridCharacter,
-                state.value.typingLayout.keyboard
-            ),
-            dispatcher::discardGrid
+            GridTyping(dispatcher::grid, messages::ignoredGridCharacter),
+            dispatcher::discardGrid,
+            initialTypingLayout
         )
         apps = AppController(
             viewModelScope,
@@ -165,7 +165,7 @@ class RemoteViewModel(
         )
     }
 
-    val tvMessages get() = session.messages.entries
+    val tvMessages = messages.entries
 
     fun setGridDelay(value: Long) {
         val delayMs = dispatcher.setGridDelay(value)
@@ -176,32 +176,25 @@ class RemoteViewModel(
     /** A different TV keyboard ends the current typing generation and its pending presses. */
     fun setTypingLayout(layout: TypingLayout) {
         if (layout == state.value.typingLayout) return
-        clearKeyboardIntent()
         typing.useLayout(layout)
-        updateState { it.copy(typingLayout = layout) }
+        updateState {
+            it.copy(typingLayout = layout).discardKeyboardIntent(dispatcher::discardText)
+        }
         saveTypingLayout(layout)
     }
 
     fun openKeyboard() {
         if (foreground && state.value.inputEnabled) {
-            if (!state.value.keyboardVisible) typing.open(tvImeActive = false)
-            updateState { it.copy(keyboardOpen = true) }
+            val open = typing.onManualOpen()
+            updateState { it.copy(keyboardOpen = open) }
         }
     }
 
     private fun tvImeChanged(active: Boolean) {
-        if (!state.value.typingLayout.followsTvIme) return
-        if (!active) {
-            dismissKeyboard()
-            return
-        }
-        if (!foreground || !state.value.inputEnabled) return
-        if (state.value.keyboardVisible) {
-            typing.tvImeStarted()
-        } else {
-            typing.open(tvImeActive = true)
-            updateState { it.copy(keyboardOpen = true) }
-        }
+        if (active && (!foreground || !state.value.inputEnabled)) return
+        val open = typing.onTvIme(active) ?: return
+        if (!open) dispatcher.discardText()
+        updateState { it.copy(keyboardOpen = open) }
     }
 
     fun closeKeyboard() {
@@ -317,7 +310,7 @@ class RemoteViewModel(
     }
 
     fun importManifest(text: String) = action {
-        val imported = HouseholdImport.parse(text)
+        val imported = HouseholdCodec.decode(text)
         household.merge(imported.tvs)
         refresh()
         updateState {

@@ -2,6 +2,10 @@ package com.dirtyredz.householdremote.remote
 
 import com.dirtyredz.householdremote.apps.RestAppLauncher
 import com.dirtyredz.householdremote.apps.TvApp
+import com.dirtyredz.householdremote.network.FAKE_TV_IP
+import com.dirtyredz.householdremote.network.loopbackAddress
+import com.dirtyredz.householdremote.network.loopbackHttpClient
+import com.dirtyredz.householdremote.network.noRequestClient
 import com.dirtyredz.householdremote.remote.input.KeyDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -56,14 +60,15 @@ class AppLaunchTest {
     @Test fun restLauncherPostsOneEmptyBody() {
         MockWebServer().use { server ->
             server.enqueue(MockResponse.Builder().code(200).body("true").build())
-            server.start()
-            val launcher = RestAppLauncher(port = server.port, allowLoopback = true)
+            server.start(loopbackAddress, 0)
+            val launcher = RestAppLauncher(loopbackHttpClient(server.port))
 
-            assertTrue(runBlocking { launcher.launch("127.0.0.1", TvApp.Netflix) })
+            assertTrue(runBlocking { launcher.launch(FAKE_TV_IP, TvApp.Netflix) })
             launcher.close()
 
             val request = server.takeRequest()
             assertEquals("POST", request.method)
+            assertEquals("$FAKE_TV_IP:8001", request.headers["Host"])
             assertEquals("/api/v2/applications/${TvApp.Netflix.appId}", request.url.encodedPath)
             assertEquals(0L, request.bodySize)
             assertEquals(1, server.requestCount)
@@ -73,19 +78,18 @@ class AppLaunchTest {
     @Test fun restLauncherReportsHttpFailureAndRejectsPublicAddresses() {
         MockWebServer().use { server ->
             server.enqueue(MockResponse.Builder().code(500).body("false").build())
-            server.start()
-            val launcher = RestAppLauncher(port = server.port, allowLoopback = true)
-            assertFalse(runBlocking { launcher.launch("127.0.0.1", TvApp.Jellyfin) })
+            server.start(loopbackAddress, 0)
+            val launcher = RestAppLauncher(loopbackHttpClient(server.port))
+            assertFalse(runBlocking { launcher.launch(FAKE_TV_IP, TvApp.Jellyfin) })
             launcher.close()
             assertEquals(1, server.requestCount)
         }
-        val launcher = RestAppLauncher()
-        try {
-            assertThrows(IllegalArgumentException::class.java) {
-                runBlocking { launcher.launch("8.8.8.8", TvApp.Netflix) }
+        RestAppLauncher(noRequestClient()).use { launcher ->
+            for (ip in listOf("8.8.8.8", "127.0.0.1", "tv.invalid")) {
+                assertThrows(IllegalArgumentException::class.java) {
+                    runBlocking { launcher.launch(ip, TvApp.Netflix) }
+                }
             }
-        } finally {
-            launcher.close()
         }
     }
 

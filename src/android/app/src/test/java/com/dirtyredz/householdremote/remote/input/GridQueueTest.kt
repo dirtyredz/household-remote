@@ -16,15 +16,20 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class GridQueueTest {
+    private val downAndEnter = listOf(
+        GridPress("KEY_DOWN", paced = true, target = "h"),
+        GridPress("KEY_ENTER", paced = true, target = "h")
+    )
+
     @Test fun reopenedKeyboardQueuesBehindPreviousInputEnd() = runTest {
         val frames = mutableListOf<String>()
         val dispatcher = KeyDispatcher(this, { frames.add(it) }, {})
         dispatcher.start()
-        dispatcher.grid(listOf(GridPress("KEY_DOWN", "h"), GridPress("KEY_ENTER", "h")))
+        dispatcher.grid(downAndEnter)
         runCurrent()
         dispatcher.discardGrid()
         dispatcher.endText()
-        assertTrue(dispatcher.grid(listOf(GridPress("KEY_ENTER", "a"))))
+        assertTrue(dispatcher.grid(listOf(GridPress("KEY_ENTER", paced = true, target = "a"))))
         advanceUntilIdle()
         assertEquals(
             listOf(
@@ -67,6 +72,28 @@ class GridQueueTest {
         }
     }
 
+    @Test fun pacingIsCapturedPerBatchIndependentlyOfLogging() = runTest {
+        val times = mutableListOf<Long>()
+        val notes = mutableListOf<String>()
+        val dispatcher = KeyDispatcher(
+            this,
+            { times.add(testScheduler.currentTime) },
+            {},
+            gridDelayMs = 200L,
+            gridAttempt = { _, target -> notes.add(target) }
+        )
+        dispatcher.start()
+        val labeled = GridPress("KEY_ENTER", paced = false, target = "a")
+        val paced = GridPress("KEY_RIGHT", paced = true)
+        assertTrue(dispatcher.grid(listOf(labeled, paced)))
+        dispatcher.setGridDelay(600L)
+        assertTrue(dispatcher.grid(listOf(paced, labeled)))
+        advanceUntilIdle()
+        assertEquals(listOf(0L, 0L, 200L, 800L), times)
+        assertEquals(listOf("a", "a"), notes)
+        dispatcher.cancel()
+    }
+
     @Test fun gridPacingHasOneBoundedDefinition() {
         assertEquals(200L, GridPacing.coerce(Long.MIN_VALUE))
         assertEquals(400L, GridPacing.DEFAULT_MS)
@@ -93,9 +120,9 @@ class GridQueueTest {
     @Test fun teardownDropsQueueAndNeverReplaysAfterReconnect() = runTest {
         val frames = mutableListOf<String>()
         val dispatcher = KeyDispatcher(this, { frames.add(it) }, {})
-        assertFalse(dispatcher.grid(listOf(GridPress("KEY_ENTER", "a"))))
+        assertFalse(dispatcher.grid(listOf(GridPress("KEY_ENTER", paced = true, target = "a"))))
         dispatcher.start()
-        assertTrue(dispatcher.grid(listOf(GridPress("KEY_DOWN", "h"), GridPress("KEY_ENTER", "h"))))
+        assertTrue(dispatcher.grid(downAndEnter))
         runCurrent()
         dispatcher.cancel()
         dispatcher.start()

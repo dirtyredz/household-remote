@@ -1,15 +1,12 @@
 package com.dirtyredz.householdremote.discovery
 
+import com.dirtyredz.householdremote.network.LoopbackSockets
 import java.net.ConnectException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
-import java.net.InetSocketAddress
-import java.net.Socket
-import java.net.SocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
-import javax.net.SocketFactory
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -35,7 +32,12 @@ class FakeLan : AutoCloseable {
         }
         start(loopback, 0)
     }
-    val wifi = FakeWifi(RedirectingSockets())
+    val wifi = FakeWifi(
+        LoopbackSockets(server.port, 8001, announcements.keys) { device ->
+            dialled += device
+            if (device in unreachable) throw ConnectException("unreachable")
+        }
+    )
 
     /** Runs after each query left the socket and the announcements were sent. */
     var afterSend: () -> Unit = {}
@@ -86,24 +88,6 @@ class FakeLan : AutoCloseable {
     }
 
     override fun close() = server.close()
-
-    private inner class RedirectingSockets : SocketFactory() {
-        override fun createSocket(): Socket = object : Socket() {
-            override fun connect(endpoint: SocketAddress, timeout: Int) {
-                val device = (endpoint as InetSocketAddress).address.hostAddress.orEmpty()
-                dialled += device
-                if (device in unreachable) throw ConnectException("unreachable")
-                super.connect(InetSocketAddress(loopback, server.port), timeout)
-            }
-        }
-        override fun createSocket(host: String, port: Int) = unused()
-        override fun createSocket(host: String, port: Int, from: InetAddress, fromPort: Int) =
-            unused()
-        override fun createSocket(host: InetAddress, port: Int) = unused()
-        override fun createSocket(host: InetAddress, port: Int, from: InetAddress, fromPort: Int) =
-            unused()
-        private fun unused(): Socket = throw UnsupportedOperationException()
-    }
 
     companion object {
         const val SAMSUNG = "HTTP/1.1 200 OK\r\nSERVER: Samsung-Linux/4.1 UPnP/1.0\r\n\r\n"

@@ -1,6 +1,7 @@
 package com.dirtyredz.householdremote.remote
 
 import com.dirtyredz.householdremote.inventory.Tv
+import com.dirtyredz.householdremote.remote.messages.TvMessageLog
 import com.dirtyredz.householdremote.security.Credential
 import com.dirtyredz.householdremote.security.Credentials
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -58,6 +59,7 @@ class AddressRecoverySessionTest {
         val session = RemoteSession(
             backgroundScope,
             peer,
+            TvMessageLog(),
             { status = it },
             {},
             timing = SessionTiming(recoveryWindowMs = 5_000),

@@ -102,6 +102,7 @@ class GridTypingTest {
                 it.key
             }
         )
+        assertEquals(listOf("KEY_1", "KEY_2"), presses.filterNot { it.paced }.map { it.key })
         assertEquals(1, ignored)
         presses.clear()
         grid.edit("H12I!", "H12")
@@ -114,7 +115,7 @@ class GridTypingTest {
         grid.open()
         presses.clear()
         grid.edit("", "a")
-        assertEquals(listOf(GridPress("KEY_ENTER", "a")), presses)
+        assertEquals(listOf(GridPress("KEY_ENTER", paced = true, target = "a")), presses)
     }
 
     @Test fun rejectedBatchMakesPositionUnknownUntilReopened() {

@@ -16,15 +16,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dirtyredz.householdremote.remote.messages.LoggedMessage
 import kotlinx.coroutines.flow.StateFlow
 
 @Composable
-fun TvMessagesScreen(messages: StateFlow<List<String>>, onBack: () -> Unit) {
-    val entries by messages.collectAsStateWithLifecycle()
+fun TvMessagesScreen(messages: StateFlow<List<LoggedMessage>>, onBack: () -> Unit) {
+    val history by messages.collectAsStateWithLifecycle()
+    val entries = remember(history) { history.map(TvMessageFormatter::display) }
     val context = LocalContext.current
     BackHandler(onBack = onBack)
     Surface(Modifier.fillMaxSize()) {
@@ -36,7 +39,7 @@ fun TvMessagesScreen(messages: StateFlow<List<String>>, onBack: () -> Unit) {
                         Context.CLIPBOARD_SERVICE
                     ) as ClipboardManager
                     clipboard.setPrimaryClip(
-                        ClipData.newPlainText("TV messages", entries.joinToString("\n\n"))
+                        ClipData.newPlainText("TV messages", TvMessageFormatter.clipboard(entries))
                     )
                 }) { Text("Copy") }
             }

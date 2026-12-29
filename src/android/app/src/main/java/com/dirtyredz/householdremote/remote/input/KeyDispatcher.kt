@@ -78,8 +78,9 @@ class KeyDispatcher(
 
     fun grid(presses: List<GridPress>): Boolean {
         val queue = channel ?: return false
+        val delayMs = gridDelayMs
         val frames = presses.map {
-            val spacing = if (it.target != null) gridDelayMs else 0
+            val spacing = if (it.paced) delayMs else 0
             InputEntry.Grid(SamsungProtocol.key(it.key), it.target, spacing)
         }
         if (!entries.grid(frames)) return false

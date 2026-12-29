@@ -1,5 +1,9 @@
 package com.dirtyredz.householdremote.apps
 
+import com.dirtyredz.householdremote.network.FAKE_TV_IP
+import com.dirtyredz.householdremote.network.loopbackAddress
+import com.dirtyredz.householdremote.network.loopbackHttpClient
+import com.dirtyredz.householdremote.network.noRequestClient
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -33,9 +37,9 @@ class AppInstallTest {
                     return MockResponse.Builder().code(code).body("{}").build()
                 }
             }
-            server.start()
-            val client = AppInstallClient(port = server.port, allowLoopback = true)
-            val found = runBlocking { client.installed("127.0.0.1") }
+            server.start(loopbackAddress, 0)
+            val client = AppInstallClient(loopbackHttpClient(server.port))
+            val found = runBlocking { client.installed(FAKE_TV_IP) }
             client.close()
             assertEquals(
                 mapOf(
@@ -49,28 +53,34 @@ class AppInstallTest {
             val requests = List(server.requestCount) { server.takeRequest() }
             assertTrue("read-only", requests.all { it.method == "GET" })
             assertEquals(TvApp.entries.size, requests.size)
+            assertTrue(requests.all { it.headers["Host"] == "$FAKE_TV_IP:8001" })
+            assertEquals(
+                TvApp.entries.map { "/api/v2/applications/${it.appId}" }.toSet(),
+                requests.map { it.url.encodedPath }.toSet()
+            )
         }
     }
 
     @Test fun unreachableTvLeavesEveryButtonUsable() {
         val port = MockWebServer().run {
-            start()
+            start(loopbackAddress, 0)
             val free = this.port
             close()
             free
         }
-        val client = AppInstallClient(port = port, allowLoopback = true)
-        val found = runBlocking { client.installed("127.0.0.1") }
+        val client = AppInstallClient(loopbackHttpClient(port))
+        val found = runBlocking { client.installed(FAKE_TV_IP) }
         client.close()
         assertEquals(TvApp.entries.associateWith { AppInstall.Unknown }, found)
     }
 
     @Test fun onlyPrivateLanAddressesAreProbed() {
-        assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { AppInstallClient().installed("8.8.8.8") }
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { AppInstallClient().installed("127.0.0.1") }
+        AppInstallClient(noRequestClient()).use { client ->
+            for (ip in listOf("8.8.8.8", "127.0.0.1", "tv.invalid")) {
+                assertThrows(IllegalArgumentException::class.java) {
+                    runBlocking { client.installed(ip) }
+                }
+            }
         }
     }
 }

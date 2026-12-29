@@ -2,6 +2,10 @@ package com.dirtyredz.householdremote.remote
 
 import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.network.NO_WIFI_MESSAGE
+import com.dirtyredz.householdremote.remote.messages.LoggedMessage
+import com.dirtyredz.householdremote.remote.messages.LoggedMessage.Direction
+import com.dirtyredz.householdremote.remote.messages.LoggedMessage.Frame
+import com.dirtyredz.householdremote.remote.messages.TvMessageLog
 import com.dirtyredz.householdremote.security.Credential
 import com.dirtyredz.householdremote.security.Credentials
 import kotlinx.coroutines.CoroutineScope
@@ -69,9 +73,11 @@ class RecoveryPolicyTest {
         var imeStarts = 0
         var cancels = 0
         var now: () -> Long = { 0 }
+        val messages = TvMessageLog()
         val session = RemoteSession(
             scope,
             store,
+            messages,
             {
                 statuses += it
                 if (it.state == ConnectionState.Connected) tokensAtConnected += store.token
@@ -80,7 +86,10 @@ class RecoveryPolicyTest {
             timing,
             imeChanged = {
                 ime = it
-                if (it) imeStarts++
+                if (it) {
+                    assertEquals(ConnectionState.Connected, statuses.last().state)
+                    imeStarts++
+                }
             }
         ) { url, _, _, events ->
             FakeSocket(url, events).also {
@@ -146,14 +155,15 @@ class RecoveryPolicyTest {
         h.last.connectEvent()
         runCurrent()
         assertFalse(h.ime)
-        assertEquals(5, h.session.messages.entries.value.size)
-        assertTrue(h.session.messages.entries.value.any { it.contains("unrelated") })
-        assertFalse(h.session.messages.entries.value.any { it.contains("secret") })
+        val frames = h.messages.entries.value.map { it as Frame }
+        assertEquals(5, frames.size)
+        assertTrue(frames.any { it.json.toString().contains("unrelated") })
+        assertFalse(frames.any { it.json.toString().contains("secret") })
         val old = h.last
         h.session.connect(bedroom)
         old.events.message("""{"event":"ms.remote.imeStart"}""")
         runCurrent()
-        assertTrue(h.session.messages.entries.value.isEmpty())
+        assertTrue(h.messages.entries.value.isEmpty())
         h.last.connectEvent()
         runCurrent()
         assertFalse(h.ime)
@@ -263,21 +273,24 @@ class RecoveryPolicyTest {
         h.last.events.message("""{"event":"ms.remote.imeUpdate"}""")
         runCurrent()
         assertTrue(h.session.send(SamsungProtocol.key("KEY_7")))
-        assertEquals(3, h.session.messages.entries.value.size)
+        assertEquals(3, h.messages.entries.value.size)
 
         h.last.drop()
         advanceTimeBy(1_001)
         runCurrent()
 
-        assertEquals("an attempt alone is no reconnect", 3, h.session.messages.entries.value.size)
+        assertEquals("an attempt alone is no reconnect", 3, h.messages.entries.value.size)
         h.last.connectEvent()
         runCurrent()
 
-        val messages = h.session.messages.entries.value
+        val messages = h.messages.entries.value
         assertEquals(5, messages.size)
-        assertTrue(messages[1].contains("ms.remote.imeUpdate"))
-        assertTrue(messages[2].contains("KEY_7"))
-        assertTrue(messages[4].contains("— reconnected —"))
+        assertTrue((messages[1] as Frame).json.toString().contains("ms.remote.imeUpdate"))
+        val digit = messages[2] as Frame
+        assertEquals(Direction.Outgoing, digit.direction)
+        assertTrue(digit.json.toString().contains("KEY_7"))
+        assertEquals(Direction.Incoming, (messages[3] as Frame).direction)
+        assertTrue(messages[4] is LoggedMessage.Reconnected)
     }
 
     @Test fun failureStreakResetsOnlyAfterAStableConnection() = runTest {
@@ -402,6 +415,11 @@ class RecoveryPolicyTest {
             runCurrent()
             advanceTimeBy(120_000)
             runCurrent()
+            if (failure == ConnectionFailure.ProtocolError) {
+                val incoming = h.messages.entries.value.last() as Frame
+                assertEquals(Direction.Incoming, incoming.direction)
+                assertNull(incoming.json)
+            }
             assertEquals(failure.name, 2, h.sockets.size)
             assertEquals(ConnectionState.Offline, h.state)
             assertEquals(failure, h.statuses.last().failure)

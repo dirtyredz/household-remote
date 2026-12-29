@@ -22,6 +22,7 @@ data class RemoteState(
     val power: PowerState = PowerState(),
     /** The phone has an active Wi-Fi network (the TVs are only reachable over the LAN). */
     val onWifi: Boolean = true,
+    /** Snapshot of the current typing generation, cleared when input becomes unusable. */
     val keyboardOpen: Boolean = false,
     val gridDelayMs: Long = GridPacing.DEFAULT_MS,
     /** Which TV letter grid no-IME typing walks; persisted with the grid delay. */

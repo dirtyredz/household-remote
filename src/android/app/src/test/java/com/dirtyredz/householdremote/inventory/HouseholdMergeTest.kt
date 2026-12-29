@@ -9,7 +9,7 @@ class HouseholdMergeTest {
 
     @Test fun identitySurvivesIpDriftAndDeduplicates() {
         val household = Household(listOf(tv), tv.id)
-        val merged = HouseholdImport.merge(
+        val merged = HouseholdRules.merge(
             household,
             tv.copy(id = "discovered", ip = "192.168.1.8")
         )
@@ -17,7 +17,19 @@ class HouseholdMergeTest {
         assertEquals("living", merged.tvs.single().id)
         assertEquals("192.168.1.8", merged.tvs.single().ip)
         assertThrows(IllegalArgumentException::class.java) {
-            HouseholdImport.merge(household, tv.copy(mac = "11:22:33:44:55:66"))
+            HouseholdRules.merge(household, tv.copy(mac = "11:22:33:44:55:66"))
         }
+    }
+
+    @Test fun fullInventoryAllowsOnlyUpdatesAndKeepsSelection() {
+        val tvs = List(32) {
+            tv.copy(id = "tv$it", mac = "AA:BB:CC:DD:EE:" + it.toString().padStart(2, '0'))
+        }
+        val current = Household(tvs, tvs.last().id)
+        assertThrows(IllegalArgumentException::class.java) { HouseholdRules.merge(current, tv) }
+        val found = tv.copy(name = "Discovery", model = "New", mac = tvs.last().mac.lowercase())
+        val updated = HouseholdRules.merge(current, found.copy(ip = "10.0.0.5"))
+        val expected = tvs.last().copy(model = "New", ip = "10.0.0.5")
+        assertEquals(current.copy(tvs = tvs.dropLast(1) + expected), updated)
     }
 }
