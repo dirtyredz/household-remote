@@ -52,7 +52,7 @@
 - `src/android/icons/`: heart/arrows source SVG and deterministic generator/check for adaptive and monochrome vectors, `icon_background`, `remote_background` and `ui/theme/RemotePalette.kt`.
 - `src/android/releases/`: `.mjs` engines for unsigned staging, provenance, signing, manifest construction, and draft publication.
 - `src/household/`: explicit manifest export, private-data guard and offline tests. Real input is ignored `config/household.local.json`; exports stay under `.tmp/`.
-- `scripts/release/`: attended `.ps1` entry points for provisioning, signing/publication, and disposable smoke; the implementation engines live in `src/android/releases/`.
+- `scripts/release/`: `.ps1` entry points for the retired one-time provisioning and the disposable signing smoke; the signing/publication engines live in `src/android/releases/` and are run by the vault broker.
 - `scripts/validation/`: `remove-run.ps1` saves a finished ANU/Folkvangr run's logs and deletes its run dir; `run-dir.ps1` is the guarded part sent to the host; `export-logs.ps1` writes each export to a new local directory; `run-dir.test.mjs` tests both.
 - `scripts/owner/owner-run.ps1`: verbatim owner-run 1.0.0 template.
 - `tools/script-run/`: verbatim script-run template and tests from ~/.claude/templates/scripts.

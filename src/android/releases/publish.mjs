@@ -14,7 +14,7 @@ await runScript({ name: 'publish-release', from: import.meta.url, kind: 'owner' 
   onToolCall(line => { log.echo(line); log.write(line); });
   const tools = androidTools(process.env.ANDROID_HOME);
   const key = process.env.HOUSEHOLD_KEY_FILE;
-  if (!key || !process.env.HOUSEHOLD_SIGN_PASSWORD) throw new Error('Use attended scripts/release/sign-and-publish.ps1');
+  if (!key || !process.env.HOUSEHOLD_SIGN_PASSWORD) throw new Error('Signing secrets missing: sign through the vault broker profile household-remote');
   const pin = JSON.parse(readFileSync(join(log.root, 'src/android/releases/signing-certificate.json'), 'utf8').replace(/^\uFEFF/, '')).certificateSha256;
   if (!/^[a-f0-9]{64}$/.test(pin ?? '')) throw new Error('Provision and commit permanent signing fingerprint first');
   log.step('Verifying CI run, tag, local checkout and draft');
