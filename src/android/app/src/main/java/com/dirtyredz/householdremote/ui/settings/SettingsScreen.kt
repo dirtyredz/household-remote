@@ -29,13 +29,14 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.dirtyredz.householdremote.BuildConfig
 import com.dirtyredz.householdremote.remote.grid.GridPacing
+import com.dirtyredz.householdremote.remote.messages.LoggedMessage
 import com.dirtyredz.householdremote.ui.typing.TypingLayout
 import kotlinx.coroutines.flow.StateFlow
 
 /** Full-screen settings surface, separate from the remote's quick actions. */
 @Composable
 fun SettingsDialog(
-    messages: StateFlow<List<String>>,
+    messages: StateFlow<List<LoggedMessage>>,
     gridDelayMs: Long,
     onGridDelay: (Long) -> Unit,
     typingLayout: TypingLayout,
