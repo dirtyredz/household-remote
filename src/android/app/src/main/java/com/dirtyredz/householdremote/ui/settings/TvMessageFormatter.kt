@@ -10,12 +10,14 @@ internal object TvMessageFormatter {
 
     fun display(message: LoggedMessage): String = when (message) {
         is LoggedMessage.Reconnected -> "${message.time} — reconnected —"
+
         is LoggedMessage.IgnoredGridCharacter ->
             "${message.time} grid: unsupported character ignored"
 
         is LoggedMessage.Frame -> {
             val direction = when (message.direction) {
                 Direction.Incoming -> "IN"
+
                 Direction.Outgoing -> {
                     val target = message.gridTarget?.let { "; grid: $it" }.orEmpty()
                     "OUT (socket attempt$target)"

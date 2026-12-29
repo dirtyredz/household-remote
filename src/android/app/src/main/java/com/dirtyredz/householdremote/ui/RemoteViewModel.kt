@@ -177,7 +177,9 @@ class RemoteViewModel(
     fun setTypingLayout(layout: TypingLayout) {
         if (layout == state.value.typingLayout) return
         typing.useLayout(layout)
-        updateState { it.copy(typingLayout = layout).discardKeyboardIntent(dispatcher::discardText) }
+        updateState {
+            it.copy(typingLayout = layout).discardKeyboardIntent(dispatcher::discardText)
+        }
         saveTypingLayout(layout)
     }
 

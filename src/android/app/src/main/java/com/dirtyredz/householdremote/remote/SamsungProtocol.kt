@@ -58,7 +58,9 @@ object SamsungProtocol {
         val command = (params["DataOfCmd"] as? JsonPrimitive)?.contentOrNull
         return when ((params["TypeOfRemote"] as? JsonPrimitive)?.contentOrNull) {
             "SendInputString" -> KeyboardFrame.Snapshot
+
             "SendInputEnd" -> KeyboardFrame.InputEnd
+
             "SendRemoteKey" -> if (command?.matches(Regex("KEY_[0-9]")) == true) {
                 KeyboardFrame.Digit
             } else {
