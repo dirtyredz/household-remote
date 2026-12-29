@@ -98,7 +98,6 @@ class RemoteViewModel(
         }
     }
 
-    /** The one invalidation path for keyboard intent and its still-unsent dispatcher work. */
     private fun clearKeyboardIntent(next: RemoteState = mutable.value, endText: Boolean = false) {
         typing.reset()
         val finish: () -> Unit = {
@@ -135,12 +134,9 @@ class RemoteViewModel(
         )
         typing = TypingInput(
             dispatcher::text,
-            GridTyping(
-                dispatcher::grid,
-                session.messages::ignoredGridCharacter,
-                state.value.typingLayout.keyboard
-            ),
-            dispatcher::discardGrid
+            GridTyping(dispatcher::grid, session.messages::ignoredGridCharacter),
+            dispatcher::discardGrid,
+            initialTypingLayout
         )
         apps = AppController(
             viewModelScope,
@@ -176,32 +172,23 @@ class RemoteViewModel(
     /** A different TV keyboard ends the current typing generation and its pending presses. */
     fun setTypingLayout(layout: TypingLayout) {
         if (layout == state.value.typingLayout) return
-        clearKeyboardIntent()
         typing.useLayout(layout)
-        updateState { it.copy(typingLayout = layout) }
+        updateState { it.copy(typingLayout = layout).discardKeyboardIntent(dispatcher::discardText) }
         saveTypingLayout(layout)
     }
 
     fun openKeyboard() {
         if (foreground && state.value.inputEnabled) {
-            if (!state.value.keyboardVisible) typing.open(tvImeActive = false)
-            updateState { it.copy(keyboardOpen = true) }
+            val open = typing.onManualOpen()
+            updateState { it.copy(keyboardOpen = open) }
         }
     }
 
     private fun tvImeChanged(active: Boolean) {
-        if (!state.value.typingLayout.followsTvIme) return
-        if (!active) {
-            dismissKeyboard()
-            return
-        }
-        if (!foreground || !state.value.inputEnabled) return
-        if (state.value.keyboardVisible) {
-            typing.tvImeStarted()
-        } else {
-            typing.open(tvImeActive = true)
-            updateState { it.copy(keyboardOpen = true) }
-        }
+        if (active && (!foreground || !state.value.inputEnabled)) return
+        val open = typing.onTvIme(active) ?: return
+        if (!open) dispatcher.discardText()
+        updateState { it.copy(keyboardOpen = open) }
     }
 
     fun closeKeyboard() {

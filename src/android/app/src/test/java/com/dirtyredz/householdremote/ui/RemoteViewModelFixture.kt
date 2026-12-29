@@ -19,6 +19,7 @@ import com.dirtyredz.householdremote.remote.TvTransport
 import com.dirtyredz.householdremote.remote.input.KeyDispatcher
 import com.dirtyredz.householdremote.security.Credential
 import com.dirtyredz.householdremote.security.Credentials
+import com.dirtyredz.householdremote.ui.typing.TypingLayout
 
 /** In-memory inventory that counts writes. */
 class FakeHouseholds(private var saved: Household = Household()) : HouseholdRepository {
@@ -55,9 +56,11 @@ fun startedModel(
         override fun remove(identity: String) = Unit
     },
     transport: TvTransport = TvTransport { _, _, _, _ -> error("Unexpected socket") },
+    initialTypingLayout: TypingLayout = TypingLayout.Shared,
     checkApps: (String) -> Unit = {}
 ) = RemoteViewModel(
     repository = households,
+    initialTypingLayout = initialTypingLayout,
     probe = probe,
     appProbe = object : AppInstallProbe {
         override suspend fun installed(ip: String): Map<TvApp, AppInstall> {

@@ -6,42 +6,59 @@ import com.dirtyredz.householdremote.remote.grid.GridTyping
 internal class TypingInput(
     private val sendSnapshot: (String) -> Boolean,
     private val grid: GridTyping,
-    private val discardGrid: () -> Unit = {}
+    private val discardGrid: () -> Unit = {},
+    private var layout: TypingLayout = TypingLayout.Shared
 ) {
+    private enum class Mode { Closed, Grid, TvIme }
+
+    private var mode = Mode.Closed
     private var draft = ""
-    private var tvImeActive = false
-    private var opened = false
 
-    fun open(tvImeActive: Boolean) {
-        reset()
-        opened = true
-        this.tvImeActive = tvImeActive
-        if (!tvImeActive) grid.open()
-    }
-
-    /** A different TV keyboard ends this generation; typing resumes only after [open]. */
-    fun useLayout(layout: TypingLayout) {
-        reset()
+    init {
         grid.use(layout.keyboard)
     }
 
-    fun tvImeStarted() {
-        discardGrid()
-        grid.reset()
-        tvImeActive = true
+    fun onManualOpen(): Boolean {
+        if (mode == Mode.Closed) {
+            reset()
+            grid.open()
+            mode = Mode.Grid
+        }
+        return mode != Mode.Closed
+    }
+
+    /** Null means the layout ignores this event, including any pending input-end barrier. */
+    fun onTvIme(active: Boolean): Boolean? {
+        if (!layout.followsTvIme) return null
+        if (!active) {
+            reset()
+        } else if (mode != Mode.TvIme) {
+            discardGrid()
+            grid.reset()
+            mode = Mode.TvIme
+        }
+        return mode != Mode.Closed
+    }
+
+    fun useLayout(layout: TypingLayout) {
+        reset()
+        this.layout = layout
+        grid.use(layout.keyboard)
     }
 
     fun reset() {
         discardGrid()
         grid.reset()
         draft = ""
-        tvImeActive = false
-        opened = false
+        mode = Mode.Closed
     }
 
     fun changed(next: String): Boolean {
-        if (!opened) return false
-        val accepted = if (tvImeActive) sendSnapshot(next) else grid.edit(draft, next)
+        val accepted = when (mode) {
+            Mode.Closed -> return false
+            Mode.Grid -> grid.edit(draft, next)
+            Mode.TvIme -> sendSnapshot(next)
+        }
         draft = next
         return accepted
     }

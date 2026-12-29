@@ -12,6 +12,7 @@ import com.dirtyredz.householdremote.remote.TransportSocket
 import com.dirtyredz.householdremote.remote.TvTransport
 import com.dirtyredz.householdremote.security.Credential
 import com.dirtyredz.householdremote.security.Credentials
+import com.dirtyredz.householdremote.ui.typing.TypingLayout
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -26,6 +27,7 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -64,16 +66,19 @@ class SessionBindingTest {
 
     @Before fun start() {
         Dispatchers.setMain(StandardTestDispatcher())
-        model = startedModel(
-            probe,
-            SsdpDiscovery(probe, { error("Unexpected scan") }, { error("Unexpected socket") }),
-            FakeWifiMonitor(true),
-            FakeHouseholds(Household(listOf(room, other), room.id)),
-            credentials,
-            transport,
-            checks::add
-        )
+        model = createModel(TypingLayout.Shared)
     }
+
+    private fun createModel(layout: TypingLayout) = startedModel(
+        probe,
+        SsdpDiscovery(probe, { error("Unexpected scan") }, { error("Unexpected socket") }),
+        FakeWifiMonitor(true),
+        FakeHouseholds(Household(listOf(room, other), room.id)),
+        credentials,
+        transport,
+        layout,
+        checks::add
+    )
 
     @After fun stop() {
         model.stop()
@@ -84,6 +89,79 @@ class SessionBindingTest {
         events.message("""{"event":"ms.channel.connect","data":{}}""")
         runCurrent()
         assertTrue(model.state.value.ready)
+    }
+
+    @Test fun sharedImeUpgradesManualInputAndPhoneCloseReservesOneEnd() = runTest {
+        events.message("""{"event":"ms.remote.imeStart"}""")
+        events.message("""{"event":"ms.remote.imeEnd"}""")
+        ready()
+        assertFalse(model.state.value.keyboardOpen)
+        model.openKeyboard()
+        events.message("""{"event":"ms.remote.imeEnd"}""")
+        runCurrent()
+        assertFalse(model.state.value.keyboardOpen)
+        assertTrue(frames.isEmpty())
+
+        model.openKeyboard()
+        repeat(2) { events.message("""{"event":"ms.remote.imeStart"}""") }
+        runCurrent()
+        assertTrue(model.state.value.keyboardVisible)
+        model.openKeyboard()
+        repeat(16) { model.tap("KEY_UP") }
+        model.sendText("a1")
+        model.closeKeyboard()
+        assertFalse(model.state.value.keyboardOpen)
+        runCurrent()
+        assertEquals(
+            List(16) { SamsungProtocol.key("KEY_UP") } +
+                SamsungProtocol.text("a1") + SamsungProtocol.inputEnd(),
+            frames
+        )
+    }
+
+    @Test fun savedJellyfinIgnoresImeUntilLayoutChange() = runTest {
+        model.stop()
+        model = createModel(TypingLayout.Jellyfin)
+        ready()
+        events.message("""{"event":"ms.remote.imeStart"}""")
+        runCurrent()
+        assertFalse(model.state.value.keyboardOpen)
+        model.openKeyboard()
+        events.message("""{"event":"ms.remote.imeStart"}""")
+        events.message("""{"event":"ms.remote.imeEnd"}""")
+        runCurrent()
+        assertTrue(model.state.value.keyboardVisible)
+        model.sendText("h")
+        advanceTimeBy(801)
+        assertEquals(listOf("KEY_DOWN", "KEY_ENTER").map(SamsungProtocol::key), frames)
+        model.setTypingLayout(TypingLayout.Shared)
+        assertFalse(model.state.value.keyboardOpen)
+        events.message("""{"event":"ms.remote.imeStart"}""")
+        runCurrent()
+        assertTrue(model.state.value.keyboardVisible)
+    }
+
+    @Test fun selectionBackgroundAndRecoveryNeverReopenTyping() = runTest {
+        ready()
+        model.openKeyboard()
+        model.sendText("h")
+        model.select(other)
+        ready()
+        assertFalse(model.state.value.keyboardOpen)
+        model.openKeyboard()
+        model.sendText("h")
+        model.stop()
+        model.start()
+        ready()
+        assertFalse(model.state.value.keyboardOpen)
+        model.openKeyboard()
+        events.closed()
+        runCurrent()
+        assertFalse(model.state.value.keyboardOpen)
+        advanceTimeBy(1_001)
+        ready()
+        assertFalse(model.state.value.keyboardVisible)
+        assertTrue(frames.isEmpty())
     }
 
     @Test fun firstReadyStartsInputAndChecksAppsOnce() = runTest {
@@ -133,7 +211,9 @@ class SessionBindingTest {
 
     @Test fun standbySendsOnceAndSuppressesRecovery() = runTest {
         ready()
+        model.openKeyboard()
         model.togglePower()
+        assertFalse(model.state.value.keyboardOpen)
         events.closed()
         advanceTimeBy(90_001)
         assertEquals(listOf(SamsungProtocol.key("KEY_POWER")), frames)

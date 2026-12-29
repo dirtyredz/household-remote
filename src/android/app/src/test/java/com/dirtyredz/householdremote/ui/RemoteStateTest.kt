@@ -84,6 +84,15 @@ class RemoteStateTest {
         assertTrue(parked.copy(onWifi = true).keysEnabled)
     }
 
+    @Test fun keyboardVisibilityRequiresBothOpenIntentAndUsableInput() {
+        val connected = state(ConnectionState.Connected)
+        assertFalse(connected.keyboardVisible)
+        val open = connected.copy(keyboardOpen = true)
+        assertTrue(open.keyboardVisible)
+        assertFalse(open.copy(selected = null).keyboardVisible)
+        assertFalse(open.copy(power = PowerState(standbySent = true)).keyboardVisible)
+    }
+
     @Test fun inputDisabledDiscardsUnsentSnapshotAndEndBarrier() = runTest {
         val sent = mutableListOf<String>()
         val dispatcher = KeyDispatcher(

@@ -22,7 +22,7 @@ class TypingInputTest {
             GridTyping({ presses -> gridKeys.addAll(presses.map { it.key }) }),
             { discarded++ }
         )
-        input.open(tvImeActive = false)
+        input.onManualOpen()
         input.changed("h")
         assertEquals(listOf("KEY_DOWN", "KEY_RIGHT", "KEY_ENTER"), gridKeys)
         val before = discarded
@@ -32,7 +32,7 @@ class TypingInputTest {
         assertFalse(input.changed("hi"))
 
         gridKeys.clear()
-        input.open(tvImeActive = false)
+        input.onManualOpen()
         input.changed("h")
         assertEquals(listOf("KEY_DOWN", "KEY_ENTER"), gridKeys)
     }
@@ -61,12 +61,30 @@ class TypingInputTest {
             { gridKeys.clear() }
         )
         input.useLayout(TypingLayout.Jellyfin)
-        input.open(tvImeActive = false)
-        // RemoteViewModel.tvImeChanged returns early for this layout, so tvImeStarted never runs.
-        if (TypingLayout.Jellyfin.followsTvIme) input.tvImeStarted()
+        input.onManualOpen()
+        assertEquals(null, input.onTvIme(true))
+        assertEquals(null, input.onTvIme(false))
         input.changed("h")
         assertEquals(listOf("KEY_DOWN", "KEY_ENTER"), gridKeys)
         assertTrue(snapshots.isEmpty())
+    }
+
+    @Test fun repeatedOpenPreservesDraftAndFocusUntilTvEnd() {
+        val keys = mutableListOf<String>()
+        val input = TypingInput(
+            { error("Unexpected snapshot") },
+            GridTyping({ presses -> keys.addAll(presses.map { it.key }) })
+        )
+        assertEquals(false, input.onTvIme(false))
+        assertFalse(input.changed("stale"))
+        assertTrue(input.onManualOpen())
+        assertTrue(input.changed("h"))
+        keys.clear()
+        assertTrue(input.onManualOpen())
+        assertTrue(input.changed("hi"))
+        assertEquals(listOf("KEY_RIGHT", "KEY_ENTER"), keys)
+        assertEquals(false, input.onTvIme(false))
+        assertFalse(input.changed("hij"))
     }
 
     @Test fun imeStartDiscardsGridAndPreservesFullDraftSnapshots() {
@@ -77,10 +95,12 @@ class TypingInputTest {
             GridTyping({ presses -> gridKeys.addAll(presses.map { it.key }) }),
             { gridKeys.clear() }
         )
-        input.open(tvImeActive = false)
+        input.onManualOpen()
         input.changed("h")
         assertTrue(gridKeys.isNotEmpty())
-        input.tvImeStarted()
+        assertEquals(true, input.onTvIme(true))
+        assertEquals(true, input.onTvIme(true))
+        assertTrue(input.onManualOpen())
         input.changed("h1")
         input.changed("h")
         input.changed("")
@@ -99,7 +119,7 @@ class TypingInputTest {
             })
         )
 
-        input.open(tvImeActive = false)
+        input.onManualOpen()
         input.changed("1")
 
         assertEquals(listOf(SamsungProtocol.key("KEY_1")), frames)
@@ -116,7 +136,7 @@ class TypingInputTest {
             })
         )
 
-        input.open(tvImeActive = true)
+        input.onTvIme(true)
         input.changed("a")
         input.changed("a1")
 
@@ -134,11 +154,11 @@ class TypingInputTest {
             })
         )
 
-        input.open(tvImeActive = true)
+        input.onTvIme(true)
         input.changed("1")
         input.reset()
         assertFalse(input.changed("stale"))
-        input.open(tvImeActive = false)
+        input.onManualOpen()
         input.changed("2")
 
         assertEquals(listOf(SamsungProtocol.text("1"), SamsungProtocol.key("KEY_2")), frames)
@@ -163,7 +183,7 @@ class TypingInputTest {
                 dispatcher::discardGrid
             )
             dispatcher.start()
-            input.open(tvImeActive = false)
+            input.onManualOpen()
             input.changed("h")
             dispatcher.text("pending")
 
