@@ -1,6 +1,7 @@
 package com.dirtyredz.householdremote.apps
 
 import com.dirtyredz.householdremote.network.WifiRoute
+import com.dirtyredz.householdremote.network.executeCancellably
 import com.dirtyredz.householdremote.network.over
 import com.dirtyredz.householdremote.network.requirePrivateLan
 import com.dirtyredz.householdremote.network.shutdown
@@ -40,8 +41,8 @@ class AppInstallClient(private val wifi: () -> WifiRoute?) : AppInstallProbe {
             val request = Request.Builder()
                 .url(appUrl(ip, app))
                 .build()
-            client.over(wifi()).newCall(request).execute()
-                .use { AppInstall.fromHttpStatus(it.code) }
+            client.over(wifi()).newCall(request)
+                .executeCancellably { AppInstall.fromHttpStatus(it.code) }
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {

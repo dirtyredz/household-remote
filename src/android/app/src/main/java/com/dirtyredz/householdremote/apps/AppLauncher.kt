@@ -1,6 +1,7 @@
 package com.dirtyredz.householdremote.apps
 
 import com.dirtyredz.householdremote.network.WifiRoute
+import com.dirtyredz.householdremote.network.executeCancellably
 import com.dirtyredz.householdremote.network.over
 import com.dirtyredz.householdremote.network.shutdown
 import com.dirtyredz.householdremote.network.tvInfoHttpBuilder
@@ -28,7 +29,7 @@ class RestAppLauncher(private val wifi: () -> WifiRoute?) : AppLauncher {
                 .url(url)
                 .post(ByteArray(0).toRequestBody())
                 .build()
-            client.over(wifi()).newCall(request).execute().use { it.isSuccessful }
+            client.over(wifi()).newCall(request).executeCancellably { it.isSuccessful }
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
