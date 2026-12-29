@@ -4,11 +4,11 @@ import com.dirtyredz.householdremote.inventory.HouseholdRules
 import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.network.NoWifiException
 import com.dirtyredz.householdremote.network.WifiRoute
+import com.dirtyredz.householdremote.network.over
 import com.dirtyredz.householdremote.network.requirePrivateLan
 import com.dirtyredz.householdremote.network.shutdown
 import com.dirtyredz.householdremote.network.tvInfoHttpBuilder
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -19,7 +19,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import okhttp3.ConnectionPool
 import okhttp3.Request
 
 interface TvProbe : AutoCloseable {
@@ -29,15 +28,12 @@ interface TvProbe : AutoCloseable {
 
 /** Reads a TV's information over the Wi-Fi network [wifi] resolves for each call, never the default network. */
 class TvInfoClient(private val wifi: () -> WifiRoute?) : TvProbe {
-    // Nothing is kept alive: a pooled connection could belong to a previously resolved network.
-    private val client = tvInfoHttpBuilder()
-        .connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
-        .build()
+    private val client = tvInfoHttpBuilder().build()
 
     override suspend fun probe(ip: String): Tv = withContext(Dispatchers.IO) {
         requirePrivateLan(ip)
         val route = wifi() ?: throw NoWifiException()
-        val call = client.newBuilder().socketFactory(route.sockets).build().newCall(
+        val call = client.over(route).newCall(
             Request.Builder().url("http://$ip:8001/api/v2/").build()
         )
         // execute() blocks the thread, so only cancelling the call ends it early.

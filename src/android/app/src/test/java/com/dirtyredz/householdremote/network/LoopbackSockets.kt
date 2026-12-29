@@ -10,15 +10,6 @@ import javax.net.SocketFactory
 internal const val FAKE_TV_IP = "10.77.66.2"
 internal val loopbackAddress: InetAddress = InetAddress.getByName("127.0.0.1")
 
-internal fun noRequestClient() = tvInfoHttpBuilder()
-    .addInterceptor { throw AssertionError("Unexpected HTTP request") }
-    .build()
-
-internal fun loopbackHttpClient(port: Int) = tvInfoHttpBuilder()
-    .proxy(Proxy.NO_PROXY)
-    .socketFactory(LoopbackSockets(port, 8001))
-    .build()
-
 internal class LoopbackSockets(
     peerPort: Int,
     private val expectedPort: Int,

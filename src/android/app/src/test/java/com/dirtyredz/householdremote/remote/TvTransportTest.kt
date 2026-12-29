@@ -1,24 +1,21 @@
 package com.dirtyredz.householdremote.remote
 
 import com.dirtyredz.householdremote.discovery.FakeWifi
+import com.dirtyredz.householdremote.network.CountingListener
 import com.dirtyredz.householdremote.network.LoopbackSockets
 import com.dirtyredz.householdremote.network.WifiRoute
 import com.dirtyredz.householdremote.network.directSockets
 import com.dirtyredz.householdremote.security.TvTrust
 import java.io.IOException
 import java.net.InetAddress
-import java.net.InetSocketAddress
 import java.net.Proxy
 import java.net.ProxySelector
-import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketAddress
 import java.net.URI
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 import javax.net.SocketFactory
-import kotlin.concurrent.thread
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -98,27 +95,6 @@ class TvTransportTest {
                 }
             }
         }
-    }
-
-    /** A loopback listener that counts each TCP connection and hangs up on it. */
-    private class CountingListener : AutoCloseable {
-        private val server = ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"))
-        val address = InetSocketAddress(server.inetAddress, server.localPort)
-        val accepted = AtomicInteger()
-
-        init {
-            thread(isDaemon = true) {
-                while (!server.isClosed) {
-                    try {
-                        server.accept().use { accepted.incrementAndGet() }
-                    } catch (_: IOException) {
-                        // Closed by the test.
-                    }
-                }
-            }
-        }
-
-        override fun close() = server.close()
     }
 
     private fun failureEvents(failures: LinkedBlockingQueue<ConnectionFailure>) =

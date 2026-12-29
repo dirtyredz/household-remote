@@ -59,7 +59,6 @@ class OkHttpTvTransport(private val pingIntervalMs: Long, private val wifi: () -
             .socketFactory(wifi().socketsOrNoWifi())
             // OkHttp dials a system SOCKS proxy without that factory, so never use a proxy.
             .proxy(Proxy.NO_PROXY)
-            // OkHttp dials a system SOCKS proxy without that factory, so never use a proxy.
             .build()
         val socket = client.newWebSocket(
             Request.Builder().url(url).build(),

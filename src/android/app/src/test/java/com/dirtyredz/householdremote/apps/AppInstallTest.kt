@@ -1,9 +1,9 @@
 package com.dirtyredz.householdremote.apps
 
+import com.dirtyredz.householdremote.discovery.FakeWifi
 import com.dirtyredz.householdremote.network.FAKE_TV_IP
+import com.dirtyredz.householdremote.network.LoopbackSockets
 import com.dirtyredz.householdremote.network.loopbackAddress
-import com.dirtyredz.householdremote.network.loopbackHttpClient
-import com.dirtyredz.householdremote.network.noRequestClient
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -38,7 +38,7 @@ class AppInstallTest {
                 }
             }
             server.start(loopbackAddress, 0)
-            val client = AppInstallClient(loopbackHttpClient(server.port))
+            val client = AppInstallClient { FakeWifi(LoopbackSockets(server.port, 8001)) }
             val found = runBlocking { client.installed(FAKE_TV_IP) }
             client.close()
             assertEquals(
@@ -68,14 +68,14 @@ class AppInstallTest {
             close()
             free
         }
-        val client = AppInstallClient(loopbackHttpClient(port))
+        val client = AppInstallClient { FakeWifi(LoopbackSockets(port, 8001)) }
         val found = runBlocking { client.installed(FAKE_TV_IP) }
         client.close()
         assertEquals(TvApp.entries.associateWith { AppInstall.Unknown }, found)
     }
 
     @Test fun onlyPrivateLanAddressesAreProbed() {
-        AppInstallClient(noRequestClient()).use { client ->
+        AppInstallClient { error("Unexpected Wi-Fi lookup") }.use { client ->
             for (ip in listOf("8.8.8.8", "127.0.0.1", "tv.invalid")) {
                 assertThrows(IllegalArgumentException::class.java) {
                     runBlocking { client.installed(ip) }
