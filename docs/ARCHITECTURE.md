@@ -24,7 +24,7 @@ Apps: `apps/TvApp` holds the Samsung app IDs (Netflix, Prime Video, Disney+, Jel
 
 Settings: the ⋮ sheet (`ui/settings/RemoteSettingsSheet`) holds quick actions only; `ui/settings/SettingsScreen` is a full-screen page holding grid typing delay, App updates and TV messages.
 
-Release path: CI (on the ANU self-hosted runner) builds unsigned APK/AAB and provenance, then drafts a release in this public repository. Attended local signing verifies the CI inputs, replaces unsigned draft assets, checks downloaded bytes and publishes last. The app checks this repository manually, downloads to private cache, validates APK metadata and signer, then opens the system installer.
+Release path: CI (on the ANU self-hosted runner) builds unsigned APK/AAB and provenance, then drafts a release in this public repository. The vault broker profile `household-remote` then runs the local signing publisher, which verifies the CI inputs, replaces unsigned draft assets, checks downloaded bytes and publishes last. The app checks this repository manually, downloads to private cache, validates APK metadata and signer, then opens the system installer.
 
 The `remote` and `owner` product flavors have distinct package IDs but the same v1 remote behavior; `owner` conveys audience only and grants no administration authority. Each published `update.json` has schema 1 and exactly one APK record per flavor, binding flavor, package name, forward-only version code/name, byte size, SHA-256, and the canonical release URL. Selection validates that contract before download; installation additionally requires archive package/version and signer set to match the installed app.
 
