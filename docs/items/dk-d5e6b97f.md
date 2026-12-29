@@ -27,7 +27,9 @@ v0.2.7 signing, 2026-10-30: four attempts timed out on the second (password) app
 
 What's left: the unexplained silent stop only (cause unknown). The tag/HEAD/clean check, the failed-read message, the SDK default and stage log lines shipped in 0.2.15; hand-fed IDs and the single approval are superseded by the signing broker.
 
-2026-12-28: diagnosis (challenger upheld, narrow claim): a killed publisher or a blocked log write leaves the same two-line log; what happened on 2026-10-28 is still unknown. publish.mjs now prints a line before and after each tool call to the console (ee7f721). What's left: on a recurrence, read the last "tool begin/end" line in the broker's captured output. The broker (onepassword-vault-mcp) probably also collapses the publisher's exit status.
+2026-12-28: diagnosis (challenger upheld, narrow claim): a killed publisher or a blocked log write leaves the same two-line log; what happened on 2026-10-28 is still unknown. publish.mjs now prints a line before and after each tool call to the console (ee7f721).
+
+What's left: on a recurrence, read the last "tool begin/end" line in the broker's captured output. The broker (onepassword-vault-mcp) probably also collapses the publisher's exit status.
 
 ## Notes
 
