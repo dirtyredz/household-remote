@@ -23,9 +23,8 @@ interface AppInstallProbe : AutoCloseable {
  * unauthenticated information port. A failed request reads as [AppInstall.Unknown], so a
  * network blip never greys out a button; only a definite 404 does.
  */
-class AppInstallClient(
-    private val client: OkHttpClient = tvInfoHttpBuilder().build()
-) : AppInstallProbe {
+class AppInstallClient(private val client: OkHttpClient = tvInfoHttpBuilder().build()) :
+    AppInstallProbe {
     override suspend fun installed(ip: String): Map<TvApp, AppInstall> {
         requirePrivateLan(ip)
         return coroutineScope {
