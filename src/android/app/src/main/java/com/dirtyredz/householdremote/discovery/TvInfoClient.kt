@@ -4,16 +4,12 @@ import com.dirtyredz.householdremote.inventory.HouseholdRules
 import com.dirtyredz.householdremote.inventory.Tv
 import com.dirtyredz.householdremote.network.NoWifiException
 import com.dirtyredz.householdremote.network.WifiRoute
+import com.dirtyredz.householdremote.network.executeCancellably
 import com.dirtyredz.householdremote.network.over
 import com.dirtyredz.householdremote.network.requirePrivateLan
 import com.dirtyredz.householdremote.network.shutdown
 import com.dirtyredz.householdremote.network.tvInfoHttpBuilder
-import java.io.IOException
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
@@ -36,43 +32,28 @@ class TvInfoClient(private val wifi: () -> WifiRoute?) : TvProbe {
         val call = client.over(route).newCall(
             Request.Builder().url("http://$ip:8001/api/v2/").build()
         )
-        // execute() blocks the thread, so only cancelling the call ends it early.
-        val canceller = launch(start = CoroutineStart.UNDISPATCHED) {
-            try {
-                awaitCancellation()
-            } finally {
-                call.cancel()
-            }
-        }
-        try {
-            call.execute().use { response ->
-                check(response.isSuccessful) { "TV information unavailable" }
-                val source = response.body.source()
-                source.request(65537)
-                require(source.buffer.size <= 65536) { "TV information too large" }
-                val bytes = source.readByteArray()
-                val device = Json.parseToJsonElement(
-                    String(bytes)
-                ).jsonObject["device"]!!.jsonObject
-                fun field(name: String) = device[name]?.jsonPrimitive?.contentOrNull.orEmpty()
-                val mac = field("wifiMac").ifBlank { field("mac") }.uppercase()
-                val tv =
-                    Tv(
-                        mac.replace(":", ""),
-                        field("name").ifBlank {
-                            "Samsung TV"
-                        },
-                        field("modelName"),
-                        mac,
-                        ip
-                    )
-                HouseholdRules.validate(tv)
-            }
-        } catch (error: IOException) {
-            ensureActive() // a cancelled call fails here; report the cancellation instead
-            throw error
-        } finally {
-            canceller.cancel()
+        call.executeCancellably { response ->
+            check(response.isSuccessful) { "TV information unavailable" }
+            val source = response.body.source()
+            source.request(65537)
+            require(source.buffer.size <= 65536) { "TV information too large" }
+            val bytes = source.readByteArray()
+            val device = Json.parseToJsonElement(
+                String(bytes)
+            ).jsonObject["device"]!!.jsonObject
+            fun field(name: String) = device[name]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val mac = field("wifiMac").ifBlank { field("mac") }.uppercase()
+            val tv =
+                Tv(
+                    mac.replace(":", ""),
+                    field("name").ifBlank {
+                        "Samsung TV"
+                    },
+                    field("modelName"),
+                    mac,
+                    ip
+                )
+            HouseholdRules.validate(tv)
         }
     }
     override fun close() = client.shutdown()
