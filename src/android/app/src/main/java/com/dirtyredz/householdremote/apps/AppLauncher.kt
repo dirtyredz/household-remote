@@ -1,11 +1,12 @@
 package com.dirtyredz.householdremote.apps
 
+import com.dirtyredz.householdremote.network.WifiRoute
+import com.dirtyredz.householdremote.network.over
 import com.dirtyredz.householdremote.network.shutdown
 import com.dirtyredz.householdremote.network.tvInfoHttpBuilder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
@@ -15,9 +16,10 @@ interface AppLauncher : AutoCloseable {
     override fun close() {}
 }
 
-/** REST launcher for the TV's unauthenticated application endpoint. */
-class RestAppLauncher(private val client: OkHttpClient = tvInfoHttpBuilder().build()) :
-    AppLauncher {
+/** REST launcher for the TV's unauthenticated application endpoint, over [wifi] only. */
+class RestAppLauncher(private val wifi: () -> WifiRoute?) : AppLauncher {
+    private val client = tvInfoHttpBuilder().build()
+
     /** A non-2xx reply or I/O failure returns false so the controller can use its fallback. */
     override suspend fun launch(ip: String, app: TvApp): Boolean = withContext(Dispatchers.IO) {
         val url = appUrl(ip, app)
@@ -26,7 +28,7 @@ class RestAppLauncher(private val client: OkHttpClient = tvInfoHttpBuilder().bui
                 .url(url)
                 .post(ByteArray(0).toRequestBody())
                 .build()
-            client.newCall(request).execute().use { it.isSuccessful }
+            client.over(wifi()).newCall(request).execute().use { it.isSuccessful }
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
