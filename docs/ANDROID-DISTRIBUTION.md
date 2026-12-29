@@ -4,7 +4,7 @@ Build with the fast gate in [VERIFY.md](VERIFY.md). `src/android/app/build/outpu
 
 ## Signing identity
 
-The permanent key exists; its public certificate SHA-256 is recorded in `src/android/releases/signing-certificate.json`. `scripts/release/provision.ps1` was one-time and now refuses to run. Never replace the fingerprint to fix an update error. Preserve the key and password items; losing the key prevents in-place updates. Do not use disposable smoke output.
+The permanent key exists; its public certificate SHA-256 is recorded in `src/android/releases/signing-certificate.json`. Never replace the fingerprint to fix an update error. Preserve the key and password items; losing the key prevents in-place updates. Do not use disposable smoke output.
 
 The repository `dirtyredz/household-remote` is public and hosts both source and releases. Owner publishes a version tag here; `.github/workflows/android-release.yml` gates both flavors, builds unsigned APK/AAB, uploads a CI artifact and creates an unsigned draft here. Version codes use that workflow's monotonically increasing run number; retries retain the same code. Do not reset the workflow counter or publish older runs after newer ones.
 
