@@ -32,7 +32,7 @@ class RemoteSession(
     private val status: (ConnectionStatus) -> Unit,
     private val cancelled: () -> Unit,
     private val timing: SessionTiming = SessionTiming(),
-    private val imeChanged: (Boolean) -> Unit = {},
+    imeChanged: (Boolean) -> Unit = {},
     private val rediscover: suspend (Tv) -> String? = { null },
     private val saveAddress: (Tv, String) -> Tv = { tv, _ -> tv },
     private val transport: TvTransport
@@ -48,7 +48,7 @@ class RemoteSession(
     private var socket: TransportSocket? = null
     private var pairing = false
     val messages = TvMessageLog()
-    private var pendingImeStart = false
+    private val imeEvents = ImeEvents(imeChanged)
     private var ready = false
     private var recover = true
     private var failures = 0
@@ -214,17 +214,7 @@ class RemoteSession(
         messages.incoming(text)
         try {
             val (event, refreshed) = SamsungProtocol.event(text)
-            if (event?.startsWith("ms.remote.ime") == true) {
-                when (event) {
-                    "ms.remote.imeStart" -> if (ready) imeChanged(true) else pendingImeStart = true
-
-                    "ms.remote.imeEnd" -> {
-                        pendingImeStart = false
-                        imeChanged(false)
-                    }
-                }
-                return
-            }
+            imeEvents.received(event, ready)
             when (event) {
                 "ms.channel.connect" -> {
                     val pin = socket?.observedPin ?: error("Missing certificate")
@@ -264,10 +254,7 @@ class RemoteSession(
             failures = 0
         }
         emit(ConnectionState.Connected, "Connected")
-        if (pendingImeStart) {
-            pendingImeStart = false
-            imeChanged(true)
-        }
+        imeEvents.connected()
     }
 
     /** The inventory got another address while this attempt connected: go there instead. */
@@ -397,8 +384,7 @@ class RemoteSession(
 
     private fun teardownAttempt() {
         probing = false
-        pendingImeStart = false
-        imeChanged(false)
+        imeEvents.reset()
         attempt++
         ready = false
         attemptTimer?.cancel()
