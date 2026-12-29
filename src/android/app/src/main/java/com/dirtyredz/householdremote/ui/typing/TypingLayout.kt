@@ -4,6 +4,7 @@ import android.content.Context
 import com.dirtyredz.householdremote.apps.TvApp
 import com.dirtyredz.householdremote.remote.grid.GridKeyboard
 import com.dirtyredz.householdremote.remote.grid.JellyfinGridLayout
+import com.dirtyredz.householdremote.remote.grid.TYPING_PREFERENCES
 
 /** Which TV letter grid no-IME typing walks. The phone cannot see the TV's foreground app. */
 enum class TypingLayout(val keyboard: GridKeyboard, val followsTvIme: Boolean) {
@@ -26,7 +27,7 @@ enum class TypingLayout(val keyboard: GridKeyboard, val followsTvIme: Boolean) {
 
 /** Owns the persisted typing-layout choice, beside the grid delay in the same preferences. */
 class TypingLayoutSettings(context: Context) {
-    private val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+    private val preferences = context.getSharedPreferences(TYPING_PREFERENCES, Context.MODE_PRIVATE)
 
     fun load(): TypingLayout = TypingLayout.parse(preferences.getString(KEY_LAYOUT, null))
 
@@ -35,7 +36,6 @@ class TypingLayoutSettings(context: Context) {
     }
 
     private companion object {
-        const val PREFERENCES = "typing"
         const val KEY_LAYOUT = "gridLayout"
     }
 }

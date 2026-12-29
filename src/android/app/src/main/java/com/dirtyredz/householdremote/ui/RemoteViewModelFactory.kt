@@ -5,7 +5,6 @@ import android.net.ConnectivityManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.dirtyredz.householdremote.apps.AppInstallClient
-import com.dirtyredz.householdremote.apps.LegacyShortcuts
 import com.dirtyredz.householdremote.apps.RestAppLauncher
 import com.dirtyredz.householdremote.discovery.SsdpDiscovery
 import com.dirtyredz.householdremote.discovery.TvInfoClient
@@ -32,7 +31,6 @@ class RemoteViewModelFactory(private val application: Application) : ViewModelPr
         val probe = TvInfoClient(connectivity::phoneWifiRoute)
         val discovery = SsdpDiscovery(application, probe, connectivity::phoneWifiRoute)
         val wake = WakeOnLan(connectivity::phoneWifiRoute)
-        LegacyShortcuts.discard(application)
         val gridPacing = GridPacingSettings(application)
         val typingLayout = TypingLayoutSettings(application)
         return RemoteViewModel(
